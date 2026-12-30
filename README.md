@@ -74,12 +74,10 @@ Lite is the free taste. The full edition, **Keepcore Memory 1.1.0**
 Full edition on public benchmarks (retrieval track, no LLM judge, default lexical): LongMemEval-S cleaned 500 questions recall_all@5 0.734 / @10 0.851, knowledge-update @5 0.903; MemoryAgentBench single-hop conflict resolution evidence-surfacing top5 0.99-1.00 (not the official reader score). / 完整版公开基准（检索轨、无 LLM 裁判、默认词法）：LongMemEval-S cleaned 500 题 recall_all@5 0.734 / @10 0.851、知识更新 @5 0.903；MemoryAgentBench 单跳冲突消解证据浮现 top5 0.99-1.00（非官方 reader 分数）。
 Purchase / 购买链接：https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD
 
-Honest limits of the full edition, stated up front: state tracking covers
-two slots (home city, employer) and is opt-in (off by default); optional
-vector recall was measured with small embedding models, not large ones —
-treat those numbers as a floor, not a ceiling; macOS is not yet verified
-on real hardware. / 完整版边界如实声明：状态追踪两槽位、默认关；
-可选向量召回为小嵌入模型实测、非大模型，数字是下限不是上限；
+One humble note: state tracking covers two slots (home city, employer)
+and is off by default; optional vector recall was measured on small
+embedding models (a floor, not a ceiling); macOS not yet verified on real
+hardware. / 谦虚一句：状态追踪两槽位默认关；向量为小模型实测（下限）；
 macOS 未实机验证。
 
 ## Development / 开发
