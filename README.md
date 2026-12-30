@@ -81,7 +81,7 @@ Lite is the free taste. The full edition, **Keepcore Memory 1.7.1**
 
 **Full edition: USD 29 one-time, launch early-bird USD 9.**
 完整版原价 29 美元，首发早鸟 9 美元，一次性买断。
-Full edition on public benchmarks (retrieval track, no LLM judge, default lexical): LongMemEval-S cleaned 500 questions recall_all@5 0.789 / @10 0.868, knowledge-update @5 0.931; MemoryAgentBench single-hop conflict resolution evidence-surfacing top5 0.99-1.00 (not the official reader score). / 完整版公开基准（检索轨、无 LLM 裁判、默认词法）：LongMemEval-S cleaned 500 题 recall_all@5 0.789 / @10 0.868、知识更新 @5 0.931；MemoryAgentBench 单跳冲突消解证据浮现 top5 0.99-1.00（非官方 reader 分数）。
+Full edition on public benchmarks (retrieval track, no LLM judge, default lexical): LongMemEval-S cleaned 500 questions recall_all@5 0.789 / @10 0.868, knowledge-update @5 0.931; MemoryAgentBench single-hop conflict resolution evidence-surfacing top5 0.99-1.00 (not the official reader score). With optional vector recall enabled (bge-m3, `min_similarity=0.60`), a self-built 500-memory stress test measured Hit@1 0.800 / Hit@3 0.960 — self-built set, not a public benchmark. / 完整版公开基准（检索轨、无 LLM 裁判、默认词法）：LongMemEval-S cleaned 500 题 recall_all@5 0.789 / @10 0.868、知识更新 @5 0.931；MemoryAgentBench 单跳冲突消解证据浮现 top5 0.99-1.00（非官方 reader 分数）。开启可选向量检索后（bge-m3，`min_similarity=0.60`），自建 500 条记忆压测 Hit@1 0.800 / Hit@3 0.960——自建口径，非公开基准。
 Purchase / 购买链接：https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD
 
 One humble note: state tracking covers six slots (home city, employer, school, job title, relationship, pet) and is off by default; optional vector recall was measured on small
