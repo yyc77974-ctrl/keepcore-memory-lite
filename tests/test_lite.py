@@ -94,5 +94,92 @@ class TestLiteRecallGate(unittest.TestCase):
         self.assertTrue(self.s.recall("江边散步"))
 
 
+
+class TestLiteHardening(unittest.TestCase):
+    def test_parameter_validation(self):
+        with LiteMemoryStore(":memory:") as s:
+            for bad in (-0.1, 1.1, float("nan"), float("inf")):
+                with self.assertRaises(ValueError):
+                    s.add_memory("fact", "x y", importance=bad)
+            with self.assertRaises(TypeError):
+                s.add_memory("fact", "x y", importance="high")
+            with self.assertRaises(TypeError):
+                s.add_memory("fact", None)
+            with self.assertRaises(TypeError):
+                s.recall(None)
+            for bad_limit in (0, -1):
+                with self.assertRaises(ValueError):
+                    s.recall("tea", limit=bad_limit)
+            with self.assertRaises(TypeError):
+                s.recall("tea", limit=1.5)
+            with self.assertRaises(ValueError):
+                s.list_memories(layer="nope")
+            with self.assertRaises(ValueError):
+                s.delete_memory("")
+
+    def test_concurrent_writes_and_reads_one_instance(self):
+        import threading
+        with tempfile.TemporaryDirectory() as d:
+            with LiteMemoryStore(Path(d) / "m.db") as s:
+                errors = []
+                def worker(n):
+                    try:
+                        for i in range(25):
+                            s.add_memory("fact", f"worker {n} note {i} about jasmine tea")
+                            s.recall("jasmine tea")
+                    except Exception as e:  # noqa: BLE001
+                        errors.append(e)
+                threads = [threading.Thread(target=worker, args=(n,)) for n in range(8)]
+                for t in threads:
+                    t.start()
+                for t in threads:
+                    t.join()
+                self.assertEqual(errors, [])
+                self.assertEqual(s.stats()["total_memories"], 200)
+
+    def test_import_is_atomic_on_invalid_row(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "bad.json"
+            p.write_text('[{"layer":"fact","content":"Mina lives in Wuhan."},'
+                         '{"layer":"nope","content":"bad row"}]', encoding="utf-8")
+            with LiteMemoryStore(":memory:") as s:
+                with self.assertRaises(ValueError):
+                    s.import_json(p)
+                self.assertEqual(s.stats()["total_memories"], 0)
+
+
+class TestChineseRecallSet(unittest.TestCase):
+    """Small fixed Chinese recall set: top hit must contain the answer."""
+
+    CASES = [
+        ("我喜欢早上喝茉莉花茶。", "我喜欢喝什么茶？", "茉莉花茶"),
+        ("小明住在武汉，是一名设计师。", "小明住在哪里？", "武汉"),
+        ("妈妈的生日是三月十五号。", "妈妈生日是什么时候？", "三月十五"),
+        ("我每周三晚上去游泳。", "我什么时候去游泳？", "周三"),
+        ("这台电脑的内存是三十二吉字节。", "电脑内存多大？", "三十二"),
+        ("我不吃香菜，闻到就头疼。", "我不吃什么？", "香菜"),
+        ("项目截止日期定在下周五。", "项目什么时候截止？", "下周五"),
+        ("猫的名字叫麻薯。", "猫叫什么名字？", "麻薯"),
+    ]
+    DISTRACTORS = ["办公室的打印机在三楼。", "昨天去了江边散步。",
+                   "会议改到下午三点。", "The office printer is on floor three."]
+
+    def test_chinese_recall_top_hit(self):
+        with LiteMemoryStore(":memory:") as s:
+            for content, _, _ in self.CASES:
+                s.add_memory("fact", content)
+            for content in self.DISTRACTORS:
+                s.add_memory("episode", content)
+            for _, query, expected in self.CASES:
+                hits = s.recall(query)
+                self.assertTrue(hits, query)
+                self.assertIn(expected, hits[0]["content"], query)
+
+    def test_chinese_no_answer_returns_empty(self):
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("fact", "小明住在武汉。")
+            self.assertEqual(s.recall("量子色动力学格点计算"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

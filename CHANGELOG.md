@@ -4,6 +4,21 @@ All notable changes to Keepcore Memory Lite are documented here.
 本文件记录精简版的重要变更。Format follows Keep a Changelog;
 versioning follows SemVer. 格式遵循 Keep a Changelog，版本遵循 SemVer。
 
+## [1.1.1] - 2026-12-30
+
+### Fixed / 修复
+- Thread-safe shared instance (lock + `check_same_thread=False`),
+  WAL + busy timeout for file stores, transactional writes, and
+  atomic validated `import_json` (all rows or none).
+  单实例线程安全、WAL、事务写入、原子校验导入。
+- Parameter validation: importance range/finiteness, limit, query,
+  layer and id types now raise clear `TypeError`/`ValueError`.
+  参数校验补齐。
+- Chinese recall test set and concurrency/validation regression
+  tests (15 tests). 中文召回测试集与并发/校验回归测试。
+- `docs/API.md` (install, API reference, Lite→Full upgrade guide)
+  and `examples/api_example.py`. API 文档与升级说明。
+
 ## [1.1.0] - 2026-12-30
 
 ### Changed / 变更

@@ -30,6 +30,7 @@ Mina lives in Wuhan and works as a designer.
 
 No match returns `[]` instead of guessing. / 无匹配返回空列表，不瞎编。
 
+Install / 安装：`pip install .` (or run from source, no install needed). API reference & Lite→Full upgrade guide: `docs/API.md`; more examples in `examples/`.
 CLI: `python -m keepcore_lite demo` · `add` / `recall` / `list` / `stats`
 Requires Python 3.10+. No dependencies to install. / 需 Python 3.10+，无需安装任何依赖。
 
@@ -42,13 +43,12 @@ Requires Python 3.10+. No dependencies to install. / 需 Python 3.10+，无需�
 
 Lite recall scans all memories in memory to score them, which suits
 small local stores (hundreds to a few thousand entries); indexed
-retrieval at larger scale is a full-edition feature. `import_json`
-only guarantees the format written by `export_json` (a JSON list of
-objects with a required `content` field, optional `layer` /
-`importance`); other shapes are not validated and may raise.
+retrieval at larger scale is a full-edition feature. `import_json` validates every row first and imports atomically
+(all rows or none). One store instance is thread-safe to share;
+file-backed stores use WAL + busy timeout.
 精简版召回为全量内存扫描打分，适合小规模本地试用（几百到几千条）；
-大规模索引检索是完整版功能。`import_json` 只保证导入
-`export_json` 导出的格式，其他格式不做校验、可能报错。
+大规模索引检索是完整版功能。`import_json` 全行校验、原子导入
+（要么全进、要么全不进）；单实例线程安全，文件库用 WAL。
 
 ## Lite vs. Full / 精简版与完整版区别
 

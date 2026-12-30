@@ -9,6 +9,7 @@ import json
 import math
 import re
 import sqlite3
+import threading
 import uuid
 from collections import Counter
 from datetime import datetime, timezone
@@ -58,12 +59,57 @@ def _expand(tokens: list[str]) -> Counter:
     return out
 
 
+def _validate_layer(layer):
+    if not isinstance(layer, str) or layer not in LAYERS:
+        raise ValueError(f"layer must be one of {LAYERS}")
+    return layer
+
+
+def _validate_content(content):
+    if not isinstance(content, str):
+        raise TypeError("content must be a string")
+    content = content.strip()
+    if not content:
+        raise ValueError("content must be non-empty")
+    return content
+
+
+def _validate_importance(importance):
+    if isinstance(importance, bool) or not isinstance(importance, (int, float)):
+        raise TypeError("importance must be a number between 0 and 1")
+    value = float(importance)
+    if not math.isfinite(value) or not 0.0 <= value <= 1.0:
+        raise ValueError("importance must be between 0 and 1")
+    return value
+
+
+def _validate_limit(limit):
+    if isinstance(limit, bool) or not isinstance(limit, int):
+        raise TypeError("limit must be a positive integer")
+    if limit < 1:
+        raise ValueError("limit must be a positive integer")
+    return limit
+
+
 class LiteMemoryStore:
-    """One SQLite file. `path=':memory:'` for ephemeral use."""
+    """One SQLite file. `path=':memory:'` for ephemeral use.
+
+    A single instance is safe to share between threads (operations are
+    serialized with a lock). File-backed stores use WAL mode and a busy
+    timeout so separate processes/instances can read while one writes.
+    """
 
     def __init__(self, path: str | Path = "keepcore_lite.db"):
-        self._conn = sqlite3.connect(str(path))
+        if not isinstance(path, (str, Path)) or not str(path):
+            raise TypeError("path must be a non-empty string or Path")
+        self._lock = threading.RLock()
+        self._closed = False
+        self._conn = sqlite3.connect(str(path), timeout=5.0,
+                                     check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA busy_timeout = 5000")
+        if str(path) != ":memory:":
+            self._conn.execute("PRAGMA journal_mode = WAL")
         self._conn.execute(
             "CREATE TABLE IF NOT EXISTS memories ("
             " id TEXT PRIMARY KEY, layer TEXT NOT NULL, content TEXT NOT NULL,"
@@ -77,21 +123,28 @@ class LiteMemoryStore:
         self.close()
 
     def close(self):
-        self._conn.close()
+        with self._lock:
+            if not self._closed:
+                self._closed = True
+                self._conn.close()
+
+    def _check_open(self):
+        if self._closed:
+            raise ValueError("store is closed")
 
     # -- write ---------------------------------------------------------
     def add_memory(self, layer: str, content: str, importance: float = 0.5) -> str:
-        if layer not in LAYERS:
-            raise ValueError(f"layer must be one of {LAYERS}")
-        content = (content or "").strip()
-        if not content:
-            raise ValueError("content must be non-empty")
+        layer = _validate_layer(layer)
+        content = _validate_content(content)
+        importance = _validate_importance(importance)
         mid = uuid.uuid4().hex[:16]
-        self._conn.execute(
-            "INSERT INTO memories VALUES (?,?,?,?,?)",
-            (mid, layer, content, float(importance),
-             datetime.now(timezone.utc).isoformat()))
-        self._conn.commit()
+        with self._lock:
+            self._check_open()
+            with self._conn:  # transaction: commit or roll back as a unit
+                self._conn.execute(
+                    "INSERT INTO memories VALUES (?,?,?,?,?)",
+                    (mid, layer, content, importance,
+                     datetime.now(timezone.utc).isoformat()))
         return mid
 
     def add(self, content: str, layer: str = "fact", **kw) -> str:
@@ -105,10 +158,15 @@ class LiteMemoryStore:
         for small local stores (hundreds to a few thousand entries).
         Indexed retrieval at larger scale is a full-edition feature.
         """
+        if not isinstance(query, str):
+            raise TypeError("query must be a string")
+        limit = _validate_limit(limit)
         q = _expand(_tokens(query))
         if not q:
             return []
-        rows = self._conn.execute("SELECT * FROM memories").fetchall()
+        with self._lock:
+            self._check_open()
+            rows = self._conn.execute("SELECT * FROM memories").fetchall()
         docs = [(r, Counter(_tokens(r["content"]))) for r in rows]
         df = Counter()
         for _, d in docs:
@@ -121,9 +179,6 @@ class LiteMemoryStore:
                 if tok in doc:
                     idf = math.log(1 + n / (1 + df[tok]))
                     score += qw * idf * (1 + math.log(doc[tok]))
-            # Require at least one strong hit: an English word or a CJK
-            # bigram containing a non-stopword character. A lone CJK
-            # character or a pure-stopword bigram is not evidence.
             strong = any(_is_strong(tok) for tok in q if tok in doc)
             if score > 0 and strong:
                 scored.append((score * (0.7 + 0.6 * row["importance"]), row))
@@ -133,19 +188,26 @@ class LiteMemoryStore:
                  "created_at": r["created_at"]} for s, r in scored[:limit]]
 
     def list_memories(self, layer: str | None = None, limit: int = 100) -> list[dict]:
-        if layer:
-            rows = self._conn.execute(
-                "SELECT * FROM memories WHERE layer=? ORDER BY created_at DESC LIMIT ?",
-                (layer, limit)).fetchall()
-        else:
-            rows = self._conn.execute(
-                "SELECT * FROM memories ORDER BY created_at DESC LIMIT ?",
-                (limit,)).fetchall()
+        if layer is not None:
+            layer = _validate_layer(layer)
+        limit = _validate_limit(limit)
+        with self._lock:
+            self._check_open()
+            if layer:
+                rows = self._conn.execute(
+                    "SELECT * FROM memories WHERE layer=? ORDER BY created_at DESC LIMIT ?",
+                    (layer, limit)).fetchall()
+            else:
+                rows = self._conn.execute(
+                    "SELECT * FROM memories ORDER BY created_at DESC LIMIT ?",
+                    (limit,)).fetchall()
         return [dict(r) for r in rows]
 
     def stats(self) -> dict:
-        rows = self._conn.execute(
-            "SELECT layer, COUNT(*) c FROM memories GROUP BY layer").fetchall()
+        with self._lock:
+            self._check_open()
+            rows = self._conn.execute(
+                "SELECT layer, COUNT(*) c FROM memories GROUP BY layer").fetchall()
         layers = {r["layer"]: r["c"] for r in rows}
         return {"total_memories": sum(layers.values()), "layers": layers}
 
@@ -153,30 +215,52 @@ class LiteMemoryStore:
     def delete_memory(self, memory_id: str) -> bool:
         """Basic row delete. (Thorough purge across indexes/provenance is
         a full-edition feature.)"""
-        cur = self._conn.execute("DELETE FROM memories WHERE id=?", (memory_id,))
-        self._conn.commit()
-        return cur.rowcount > 0
+        if not isinstance(memory_id, str) or not memory_id.strip():
+            raise ValueError("memory_id must be a non-empty string")
+        with self._lock:
+            self._check_open()
+            with self._conn:
+                cur = self._conn.execute(
+                    "DELETE FROM memories WHERE id=?", (memory_id,))
+            return cur.rowcount > 0
 
     def export_json(self, path: str | Path) -> int:
+        if not isinstance(path, (str, Path)) or not str(path):
+            raise TypeError("path must be a non-empty string or Path")
         rows = self.list_memories(limit=1_000_000)
         Path(path).write_text(json.dumps(rows, ensure_ascii=False, indent=2),
                               encoding="utf-8")
         return len(rows)
 
     def import_json(self, path: str | Path) -> int:
-        """Import rows previously written by export_json().
+        """Import rows previously written by export_json(), atomically.
 
-        Only that format is guaranteed: a JSON list of objects with a
-        required "content" field and optional "layer" / "importance".
-        Other shapes are not validated and may raise.
+        The file must be a JSON list of objects with a required
+        "content" field and optional "layer" / "importance". Every row
+        is validated before anything is written; if any row is invalid,
+        nothing is imported.
         """
+        if not isinstance(path, (str, Path)) or not str(path):
+            raise TypeError("path must be a non-empty string or Path")
         rows = json.loads(Path(path).read_text(encoding="utf-8"))
-        count = 0
+        if not isinstance(rows, list):
+            raise ValueError("import file must contain a JSON list")
+        prepared = []
         for r in rows:
-            self.add_memory(r.get("layer", "fact"), r["content"],
-                            r.get("importance", 0.5))
-            count += 1
-        return count
+            if not isinstance(r, dict) or "content" not in r:
+                raise ValueError("each imported row must be an object with 'content'")
+            prepared.append((_validate_layer(r.get("layer", "fact")),
+                             _validate_content(r["content"]),
+                             _validate_importance(r.get("importance", 0.5))))
+        now = datetime.now(timezone.utc).isoformat()
+        with self._lock:
+            self._check_open()
+            with self._conn:  # all rows or none
+                self._conn.executemany(
+                    "INSERT INTO memories VALUES (?,?,?,?,?)",
+                    [(uuid.uuid4().hex[:16], layer, content, importance, now)
+                     for layer, content, importance in prepared])
+        return len(prepared)
 
 
 MemoryStore = LiteMemoryStore
