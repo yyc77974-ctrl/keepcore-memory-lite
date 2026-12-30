@@ -52,10 +52,10 @@ file-backed stores use WAL + busy timeout.
 
 ## Lite vs. Full / 精简版与完整版区别
 
-Lite is the free taste. The full edition, **Keepcore Memory 1.6.0**
-(1,189 tests), adds the trust layer this edition deliberately omits:
+Lite is the free taste. The full edition, **Keepcore Memory 1.7.1**
+(1,193 tests), adds the trust layer this edition deliberately omits:
 
-| Capability | Lite (free) | Full 1.6.0 |
+| Capability | Lite (free) | Full 1.7.1 |
 |---|---|---|
 | Layered storage + bilingual lexical recall | ✅ | ✅ |
 | Trust grading T0–T4 (low-trust claims can't enter trusted recall) | — | ✅ |
@@ -69,7 +69,8 @@ Lite is the free taste. The full edition, **Keepcore Memory 1.6.0**
 | Polarity / recency handling ("I don't eat X now" beats the old "I eat X") | — | ✅ |
 | BM25 lexical scoring + indexed candidates (10k memories, ~131ms median recall on a small cloud VM) | — | ✅ |
 | Temporal recall (since/until windows, Chinese relative time) | — | ✅ |
-| Emotion tags, SM-2 retention, skill evidence gate, graph linking, local dashboard | — | ✅ |
+| Emotion tags, SM-2 retention, skill evidence gate, graph linking | — | ✅ |
+| Visual UI: memory timeline, relation graph, search provenance, trust/emotion/forgetting curves, 5s live refresh (local, read-only by default) | — | ✅ |
 | MCP server (15 tools), full CLI (18 commands), backup/restore | minimal CLI | ✅ |
 
 **Full edition: USD 29 one-time, launch early-bird USD 9.**
