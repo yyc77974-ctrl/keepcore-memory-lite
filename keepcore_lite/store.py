@@ -89,41 +89,64 @@ EMOTIONS = {
                   "appreciate"),
 }
 _NEGATION = ("不", "没", "别", "not ", "never ", "no longer ")
+_ASCII_WORD = re.compile(r"^[a-z0-9 ]+$")
+_EN_NEG_RE = re.compile(
+    r"(?:\b(?:not|never|no\s+longer|don't|doesn't|didn't|isn't|aren't|"
+    r"wasn't|weren't|won't|can't)\s+(?:\w+\s+){0,1})$", re.IGNORECASE)
+_LOOKBACK_CHARS = 18
+
+
+def _emotion_patterns():
+    compiled = {}
+    for emotion, words in EMOTIONS.items():
+        items = []
+        for word in words:
+            if _ASCII_WORD.match(word):
+                # Word boundaries: "cry" in "cryptocurrency" and
+                # "love" in "glove" must not trigger false tags.
+                pat = re.compile(r"\b" + re.escape(word) + r"\b",
+                                 re.IGNORECASE)
+            else:
+                pat = re.compile(re.escape(word))
+            items.append((word, pat))
+        compiled[emotion] = items
+    return compiled
+
+
+_EMOTION_PATTERNS = _emotion_patterns()
 
 
 def tag_emotion(text: str) -> list[str]:
     """Return basic emotion tags for *text* (possibly empty).
 
-    Keyword-based and bilingual; a directly negated keyword
-    ("不开心", "not happy") does not count.
+    Keyword-based and bilingual; a negated keyword ("不开心",
+    "not very happy", "never sad", "no longer love") does not count.
+    English keywords match on word boundaries only.
     """
     if not isinstance(text, str):
         raise TypeError("text must be a string")
     low = text.lower()
     tags = []
-    for emotion, words in EMOTIONS.items():
-        for word in words:
-            start = 0
-            hit = False
-            while True:
-                idx = low.find(word, start)
-                if idx < 0:
-                    break
-                before = low[max(0, idx - 4):idx]
+    for emotion, items in _EMOTION_PATTERNS.items():
+        hit = False
+        for word, pat in items:
+            is_ascii = bool(_ASCII_WORD.match(word))
+            for m in pat.finditer(low):
+                window = low[max(0, m.start() - _LOOKBACK_CHARS):m.start()]
                 # Chinese negators count only directly before the
                 # keyword ("不开心", not "特别开心"); English ones
-                # may sit a few characters back ("not very happy").
-                negated = ((before[-1:] in ("不", "没", "别")
-                            and not before.endswith("特别"))
-                           or any(neg in before for neg in
-                                  ("not ", "never ", "no longer ")))
+                # may sit further back ("not very happy").
+                zh_tail = window[-4:]
+                negated = ((zh_tail[-1:] in ("不", "没", "别")
+                            and not zh_tail.endswith("特别"))
+                           or (is_ascii and bool(_EN_NEG_RE.search(window))))
                 if not negated:
                     hit = True
                     break
-                start = idx + len(word)
             if hit:
-                tags.append(emotion)
                 break
+        if hit:
+            tags.append(emotion)
     return tags
 
 

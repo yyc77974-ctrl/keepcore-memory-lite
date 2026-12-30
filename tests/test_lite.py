@@ -300,6 +300,18 @@ class EmotionTimelineStateTests(unittest.TestCase):
         self.assertNotIn("joy", tag_emotion("I am not happy"))
         self.assertIn("fear", tag_emotion("I feel anxious about tomorrow"))
 
+    def test_emotion_word_boundary_and_negation_lookback(self):
+        from keepcore_lite import tag_emotion
+        # Substrings must not trigger ("cry" in cryptocurrency,
+        # "love" in glove); distant English negators must suppress.
+        self.assertEqual(tag_emotion("I bought cryptocurrency today."), [])
+        self.assertEqual(tag_emotion("I lost my glove."), [])
+        self.assertEqual(tag_emotion("I am not very happy."), [])
+        self.assertEqual(tag_emotion("I am never sad."), [])
+        self.assertEqual(tag_emotion("I no longer love it."), [])
+        self.assertIn("joy", tag_emotion("I am very happy."))
+        self.assertIn("affection", tag_emotion("I love it."))
+
     def test_emotion_stored_and_recalled(self):
         with LiteMemoryStore(":memory:") as s:
             s.add_memory("episode", "今天升职了，特别开心")

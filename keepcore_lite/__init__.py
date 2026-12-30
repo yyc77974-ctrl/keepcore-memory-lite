@@ -10,4 +10,4 @@ thorough deletion, hybrid vector recall, live UI, or MCP server. See README for 
 from .store import EMOTIONS, LAYERS, LiteMemoryStore, MemoryStore, tag_emotion
 
 __all__ = ["EMOTIONS", "LAYERS", "LiteMemoryStore", "MemoryStore", "tag_emotion"]
-__version__ = "1.2.0"
+__version__ = "1.2.1"

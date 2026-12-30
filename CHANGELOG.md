@@ -4,6 +4,15 @@ All notable changes to Keepcore Memory Lite are documented here.
 本文件记录精简版的重要变更。Format follows Keep a Changelog;
 versioning follows SemVer. 格式遵循 Keep a Changelog，版本遵循 SemVer。
 
+## [1.2.1] - 2026-12-30
+
+### Fixed / 修复
+- `tag_emotion()`: English keywords now match on word boundaries
+  ("cry" in "cryptocurrency" / "love" in "glove" no longer
+  false-tag) and negation lookback widened to 18 characters
+  ("not very happy" / "never sad" / "no longer love" correctly
+  suppressed), synced from the full edition. 31 tests.
+
 ## [1.2.0] - 2026-12-30
 
 ### Added / 新增
