@@ -52,10 +52,10 @@ file-backed stores use WAL + busy timeout.
 
 ## Lite vs. Full / 精简版与完整版区别
 
-Lite is the free taste. The full edition, **Keepcore Memory 1.1.0**
-(1,124 tests), adds the trust layer this edition deliberately omits:
+Lite is the free taste. The full edition, **Keepcore Memory 1.6.0**
+(1,189 tests), adds the trust layer this edition deliberately omits:
 
-| Capability | Lite (free) | Full 1.1.0 |
+| Capability | Lite (free) | Full 1.6.0 |
 |---|---|---|
 | Layered storage + bilingual lexical recall | ✅ | ✅ |
 | Trust grading T0–T4 (low-trust claims can't enter trusted recall) | — | ✅ |
@@ -67,17 +67,19 @@ Lite is the free taste. The full edition, **Keepcore Memory 1.1.0**
 | Evidence gate: no-answer suppression (tries to return empty instead of forcing a hit) | basic gate, not guaranteed | ✅ |
 | Attribution filtering (other people's facts don't leak into your answer) | — | ✅ |
 | Polarity / recency handling ("I don't eat X now" beats the old "I eat X") | — | ✅ |
+| BM25 lexical scoring + indexed candidates (10k memories, ~131ms median recall on a small cloud VM) | — | ✅ |
+| Temporal recall (since/until windows, Chinese relative time) | — | ✅ |
+| Emotion tags, SM-2 retention, skill evidence gate, graph linking, local dashboard | — | ✅ |
 | MCP server (15 tools), full CLI (18 commands), backup/restore | minimal CLI | ✅ |
 
 **Full edition: USD 29 one-time, launch early-bird USD 9.**
 完整版原价 29 美元，首发早鸟 9 美元，一次性买断。
-Full edition on public benchmarks (retrieval track, no LLM judge, default lexical): LongMemEval-S cleaned 500 questions recall_all@5 0.734 / @10 0.851, knowledge-update @5 0.903; MemoryAgentBench single-hop conflict resolution evidence-surfacing top5 0.99-1.00 (not the official reader score). / 完整版公开基准（检索轨、无 LLM 裁判、默认词法）：LongMemEval-S cleaned 500 题 recall_all@5 0.734 / @10 0.851、知识更新 @5 0.903；MemoryAgentBench 单跳冲突消解证据浮现 top5 0.99-1.00（非官方 reader 分数）。
+Full edition on public benchmarks (retrieval track, no LLM judge, default lexical): LongMemEval-S cleaned 500 questions recall_all@5 0.789 / @10 0.868, knowledge-update @5 0.931; MemoryAgentBench single-hop conflict resolution evidence-surfacing top5 0.99-1.00 (not the official reader score). / 完整版公开基准（检索轨、无 LLM 裁判、默认词法）：LongMemEval-S cleaned 500 题 recall_all@5 0.789 / @10 0.868、知识更新 @5 0.931；MemoryAgentBench 单跳冲突消解证据浮现 top5 0.99-1.00（非官方 reader 分数）。
 Purchase / 购买链接：https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD
 
-One humble note: state tracking covers two slots (home city, employer)
-and is off by default; optional vector recall was measured on small
+One humble note: state tracking covers six slots (home city, employer, school, job title, relationship, pet) and is off by default; optional vector recall was measured on small
 embedding models (a floor, not a ceiling); macOS not yet verified on real
-hardware. / 谦虚一句：状态追踪两槽位默认关；向量为小模型实测（下限）；
+hardware. / 谦虚一句：状态追踪六槽位默认关；向量为小模型实测（下限）；
 macOS 未实机验证。
 
 ## Development / 开发
