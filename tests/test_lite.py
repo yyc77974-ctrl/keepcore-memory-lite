@@ -291,5 +291,78 @@ class TestLiteAttribution113(unittest.TestCase):
                           s.recall("我的生日是什么时候")[0]["content"])
 
 
+class EmotionTimelineStateTests(unittest.TestCase):
+    def test_emotion_tags_bilingual_and_negation(self):
+        from keepcore_lite import tag_emotion
+        self.assertIn("joy", tag_emotion("今天很开心"))
+        self.assertIn("gratitude", tag_emotion("谢谢你的帮助"))
+        self.assertNotIn("joy", tag_emotion("我不开心"))
+        self.assertNotIn("joy", tag_emotion("I am not happy"))
+        self.assertIn("fear", tag_emotion("I feel anxious about tomorrow"))
+
+    def test_emotion_stored_and_recalled(self):
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("episode", "今天升职了，特别开心")
+            s.add_memory("episode", "下雨了有点难过")
+            hits = s.recall_by_emotion("joy")
+            self.assertEqual(len(hits), 1)
+            self.assertIn("升职", hits[0]["content"])
+            self.assertIn("joy", hits[0]["emotions"])
+            self.assertEqual(s.stats()["emotions"].get("sadness"), 1)
+            with self.assertRaises(ValueError):
+                s.recall_by_emotion("boredom")
+
+    def test_timeline_grouped_and_markdown_export(self):
+        import tempfile
+        from pathlib import Path
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("episode", "今天很开心，去了公园")
+            s.add_memory("fact", "我住在武汉")
+            groups = s.timeline()
+            self.assertEqual(len(groups), 1)
+            self.assertEqual(len(groups[0]["items"]), 2)
+            self.assertEqual(s.timeline(since="2999-01-01"), [])
+            with tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp) / "timeline.md"
+                self.assertEqual(s.export_timeline_markdown(out), 2)
+                text = out.read_text(encoding="utf-8")
+                self.assertIn("记忆时间线", text)
+                self.assertIn("joy", text)
+
+    def test_current_state_basic_slots(self):
+        with LiteMemoryStore(":memory:") as s:
+            self.assertEqual(s.current_state(),
+                             {"home_city": None, "employer": None})
+            s.add_memory("fact", "我住在北京")
+            s.add_memory("fact", "我朋友搬到广州了")
+            s.add_memory("fact", "我想以后搬到深圳")
+            s.add_memory("fact", "上个月我搬到上海了")
+            s.add_memory("fact", "我现在在星辰科技工作")
+            state = s.current_state()
+            self.assertEqual(state["home_city"], "上海")
+            self.assertEqual(state["employer"], "星辰科技")
+
+    def test_current_state_english(self):
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("fact", "I live in Wuhan")
+            s.add_memory("fact", "I work at Acme Labs")
+            state = s.current_state()
+            self.assertIn("Wuhan", state["home_city"])
+            self.assertIn("Acme", state["employer"])
+
+    def test_emotions_export_import_round_trip(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "backup.json"
+            with LiteMemoryStore(":memory:") as s:
+                s.add_memory("episode", "收到礼物很开心，谢谢你")
+                s.export_json(path)
+            with LiteMemoryStore(":memory:") as s2:
+                s2.import_json(path)
+                hits = s2.recall_by_emotion("gratitude")
+                self.assertEqual(len(hits), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

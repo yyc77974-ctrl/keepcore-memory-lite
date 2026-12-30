@@ -1,7 +1,9 @@
 """Basic layered memory store with bilingual lexical recall (Lite edition).
 
-Deliberately small: add / recall / list / delete / stats / export / import.
-No trust grading, no verbatim provenance, no state tracking, no vectors.
+Deliberately small: add / recall / list / delete / stats / export / import,
+plus basic emotion tags, a timeline export, and read-only derived state
+slots (home city / employer). No trust grading, no verbatim provenance,
+no automatic state tracking with undo, no vectors, no live UI.
 """
 from __future__ import annotations
 
@@ -65,6 +67,64 @@ _HYPOTHETICAL_MOVE = re.compile(
     r"(?:想|打算|计划|希望|准备|以后|将来|不打算|不想|不会|不搬|没搬|要是|如果|假如|差点|险些|就好了|听说|据说)"
     r"[^，。；]{0,8}?(?:搬到|搬去|搬家|住到|搬)")
 _CURRENT_RESIDENCE = re.compile(r"(?:现在|目前)(?:住在|住|居住在)")
+
+# Basic emotion tagging (Lite subset): 8 categories, bilingual keyword
+# lexicon. The full edition adds valence/arousal/intensity scoring and
+# emotion-aware recall weighting.
+EMOTIONS = {
+    "joy": ("开心", "高兴", "快乐", "幸福", "兴奋", "happy", "joy",
+            "glad", "excited", "delighted"),
+    "sadness": ("难过", "伤心", "悲伤", "哭", "失落", "sad", "unhappy",
+                "depressed", "cry"),
+    "anger": ("生气", "愤怒", "恼火", "讨厌", "angry", "mad", "furious",
+              "annoyed"),
+    "fear": ("害怕", "恐惧", "担心", "焦虑", "紧张", "afraid", "scared",
+             "anxious", "worried", "nervous"),
+    "calm": ("平静", "安心", "放松", "calm", "relaxed", "peaceful"),
+    "surprise": ("惊讶", "吃惊", "没想到", "surprised", "amazed",
+                 "shocked"),
+    "affection": ("喜欢", "爱", "想念", "亲爱", "love", "miss you",
+                  "adore"),
+    "gratitude": ("谢谢", "感谢", "感激", "thank", "grateful",
+                  "appreciate"),
+}
+_NEGATION = ("不", "没", "别", "not ", "never ", "no longer ")
+
+
+def tag_emotion(text: str) -> list[str]:
+    """Return basic emotion tags for *text* (possibly empty).
+
+    Keyword-based and bilingual; a directly negated keyword
+    ("不开心", "not happy") does not count.
+    """
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
+    low = text.lower()
+    tags = []
+    for emotion, words in EMOTIONS.items():
+        for word in words:
+            start = 0
+            hit = False
+            while True:
+                idx = low.find(word, start)
+                if idx < 0:
+                    break
+                before = low[max(0, idx - 4):idx]
+                # Chinese negators count only directly before the
+                # keyword ("不开心", not "特别开心"); English ones
+                # may sit a few characters back ("not very happy").
+                negated = ((before[-1:] in ("不", "没", "别")
+                            and not before.endswith("特别"))
+                           or any(neg in before for neg in
+                                  ("not ", "never ", "no longer ")))
+                if not negated:
+                    hit = True
+                    break
+                start = idx + len(word)
+            if hit:
+                tags.append(emotion)
+                break
+    return tags
 
 
 def _attribution_blocked(query: str, content: str) -> bool:
@@ -208,7 +268,21 @@ class LiteMemoryStore:
         self._conn.execute(
             "CREATE TABLE IF NOT EXISTS memories ("
             " id TEXT PRIMARY KEY, layer TEXT NOT NULL, content TEXT NOT NULL,"
-            " importance REAL NOT NULL DEFAULT 0.5, created_at TEXT NOT NULL)")
+            " importance REAL NOT NULL DEFAULT 0.5, created_at TEXT NOT NULL,"
+            " emotions TEXT NOT NULL DEFAULT '[]')")
+        # Migrate pre-1.2.0 databases: add the emotions column and
+        # backfill tags for existing rows.
+        cols = {r[1] for r in self._conn.execute(
+            "PRAGMA table_info(memories)").fetchall()}
+        if "emotions" not in cols:
+            self._conn.execute(
+                "ALTER TABLE memories ADD COLUMN emotions"
+                " TEXT NOT NULL DEFAULT '[]'")
+            for row in self._conn.execute(
+                    "SELECT id, content FROM memories").fetchall():
+                self._conn.execute(
+                    "UPDATE memories SET emotions=? WHERE id=?",
+                    (json.dumps(tag_emotion(row["content"])), row["id"]))
         self._conn.commit()
 
     def __enter__(self):
@@ -237,9 +311,10 @@ class LiteMemoryStore:
             self._check_open()
             with self._conn:  # transaction: commit or roll back as a unit
                 self._conn.execute(
-                    "INSERT INTO memories VALUES (?,?,?,?,?)",
+                    "INSERT INTO memories VALUES (?,?,?,?,?,?)",
                     (mid, layer, content, importance,
-                     datetime.now(timezone.utc).isoformat()))
+                     datetime.now(timezone.utc).isoformat(),
+                     json.dumps(tag_emotion(content))))
         return mid
 
     def add(self, content: str, layer: str = "fact", **kw) -> str:
@@ -308,6 +383,7 @@ class LiteMemoryStore:
         scored.sort(key=lambda x: (-x[0], -x[1]["_seq"]))
         return [{"id": r["id"], "layer": r["layer"], "content": r["content"],
                  "importance": r["importance"], "score": round(s, 3),
+                 "emotions": json.loads(r["emotions"]),
                  "created_at": r["created_at"]} for s, r in scored[:limit]]
 
     def list_memories(self, layer: str | None = None, limit: int = 100) -> list[dict]:
@@ -324,15 +400,153 @@ class LiteMemoryStore:
                 rows = self._conn.execute(
                     "SELECT * FROM memories ORDER BY created_at DESC LIMIT ?",
                     (limit,)).fetchall()
-        return [dict(r) for r in rows]
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["emotions"] = json.loads(d["emotions"])
+            out.append(d)
+        return out
+
+    def recall_by_emotion(self, emotion: str, limit: int = 20) -> list[dict]:
+        """Newest memories carrying a basic emotion tag."""
+        if emotion not in EMOTIONS:
+            raise ValueError(f"emotion must be one of {tuple(EMOTIONS)}")
+        limit = _validate_limit(limit)
+        with self._lock:
+            self._check_open()
+            rows = self._conn.execute(
+                "SELECT * FROM memories ORDER BY created_at DESC, rowid DESC"
+            ).fetchall()
+        out = []
+        for r in rows:
+            tags = json.loads(r["emotions"])
+            if emotion in tags:
+                d = dict(r)
+                d["emotions"] = tags
+                out.append(d)
+                if len(out) >= limit:
+                    break
+        return out
+
+    def timeline(self, limit: int = 200, since: str | None = None,
+                 until: str | None = None) -> list[dict]:
+        """Memories grouped by day, newest day first.
+
+        ``since``/``until`` are inclusive ISO date/datetime strings.
+        Returns ``[{"date": "YYYY-MM-DD", "items": [...]}, ...]``.
+        """
+        limit = _validate_limit(limit)
+        for name, value in (("since", since), ("until", until)):
+            if value is not None and not isinstance(value, str):
+                raise TypeError(f"{name} must be an ISO date string")
+        with self._lock:
+            self._check_open()
+            rows = self._conn.execute(
+                "SELECT * FROM memories ORDER BY created_at DESC, rowid DESC"
+            ).fetchall()
+        groups: dict[str, list[dict]] = {}
+        count = 0
+        for r in rows:
+            day = r["created_at"][:10]
+            if since and day < since[:10]:
+                continue
+            if until and day > until[:10]:
+                continue
+            d = dict(r)
+            d["emotions"] = json.loads(d["emotions"])
+            groups.setdefault(day, []).append(d)
+            count += 1
+            if count >= limit:
+                break
+        return [{"date": day, "items": items}
+                for day, items in groups.items()]
+
+    def export_timeline_markdown(self, path: str | Path) -> int:
+        """Write the timeline as a readable Markdown diary; returns
+        the number of memories written."""
+        if not isinstance(path, (str, Path)) or not str(path):
+            raise TypeError("path must be a non-empty string or Path")
+        groups = self.timeline(limit=100000)
+        lines = ["# Memory timeline / 记忆时间线", ""]
+        total = 0
+        for group in groups:
+            lines.append(f"## {group['date']}")
+            lines.append("")
+            for item in group["items"]:
+                tags = (f" [{', '.join(item['emotions'])}]"
+                        if item["emotions"] else "")
+                lines.append(f"- ({item['layer']}){tags} {item['content']}")
+                total += 1
+            lines.append("")
+        Path(path).write_text("\n".join(lines), encoding="utf-8")
+        return total
+
+    def current_state(self) -> dict:
+        """Basic read-only state slots derived from your own latest
+        statements: ``home_city`` and ``employer`` (None if unknown).
+
+        Derived on the fly from stored memories — other people's
+        facts and merely intended/hypothetical changes are ignored.
+        Automatic tracking with history/undo across six slots is a
+        full-edition feature.
+        """
+        with self._lock:
+            self._check_open()
+            rows = self._conn.execute(
+                "SELECT content FROM memories"
+                " ORDER BY created_at, rowid").fetchall()
+        state: dict[str, str | None] = {"home_city": None,
+                                        "employer": None}
+        city_res = (
+            re.compile(r"我(?:上个月|上周|最近|刚|现在|目前|已经)?"
+                       r"(?:住在|搬到|搬去|搬家到|居住在)"
+                       r"([^\s，。；、]{2,12})"),
+            re.compile(r"\bI (?:live in|moved to) ([A-Z][A-Za-z ]{1,30})"),
+        )
+        employer_res = (
+            re.compile(r"我(?:上个月|上周|最近|刚|现在|目前|已经)?"
+                       r"(?:入职了?|加入了?|在)([^\s，。；、]{2,20}?)"
+                       r"(?:工作|上班|任职)"),
+            re.compile(r"我(?:上个月|上周|最近|刚|现在|目前|已经)?"
+                       r"(?:入职了?|加入了)([^\s，。；、]{2,20})"),
+            re.compile(r"\bI (?:work at|joined) ([A-Z][A-Za-z0-9 &]{1,30})"),
+        )
+        for row in rows:
+            content = row["content"]
+            if _HYPOTHETICAL_MOVE.search(content):
+                continue
+            for pattern in city_res:
+                m = pattern.search(content)
+                if m and not _OTHER_RESIDENCE.search(content):
+                    value = m.group(1).strip(" 了。.")
+                    if value:
+                        state["home_city"] = value
+                    break
+            if re.search(r"(?:想|打算|计划|希望|要是|如果|假如|差点)"
+                         r"[^，。；]{0,8}?(?:入职|加入|去.*工作)", content):
+                continue
+            for pattern in employer_res:
+                m = pattern.search(content)
+                if m:
+                    value = m.group(1).strip(" 了。.")
+                    if value and value not in ("家", "这里", "那里"):
+                        state["employer"] = value
+                    break
+        return state
 
     def stats(self) -> dict:
         with self._lock:
             self._check_open()
             rows = self._conn.execute(
                 "SELECT layer, COUNT(*) c FROM memories GROUP BY layer").fetchall()
+            emotion_rows = self._conn.execute(
+                "SELECT emotions FROM memories").fetchall()
         layers = {r["layer"]: r["c"] for r in rows}
-        return {"total_memories": sum(layers.values()), "layers": layers}
+        emotions = Counter()
+        for r in emotion_rows:
+            emotions.update(json.loads(r["emotions"]))
+        return {"total_memories": sum(layers.values()), "layers": layers,
+                "emotions": dict(emotions)}
 
     # -- delete / portability ------------------------------------------
     def delete_memory(self, memory_id: str) -> bool:
@@ -357,9 +571,14 @@ class LiteMemoryStore:
             raise TypeError("path must be a non-empty string or Path")
         with self._lock:
             self._check_open()
-            rows = [dict(r) for r in self._conn.execute(
-                "SELECT id, layer, content, importance, created_at "
-                "FROM memories ORDER BY created_at, rowid").fetchall()]
+            rows = []
+            for r in self._conn.execute(
+                    "SELECT id, layer, content, importance, created_at,"
+                    " emotions FROM memories"
+                    " ORDER BY created_at, rowid").fetchall():
+                d = dict(r)
+                d["emotions"] = json.loads(d["emotions"])
+                rows.append(d)
         Path(path).write_text(json.dumps(rows, ensure_ascii=False, indent=2),
                               encoding="utf-8")
         return len(rows)
@@ -399,11 +618,21 @@ class LiteMemoryStore:
             except ValueError:
                 raise ValueError(
                     "imported 'created_at' must be an ISO timestamp") from None
+            content = _validate_content(r["content"])
+            emotions = r.get("emotions")
+            if emotions is None:
+                emotions = tag_emotion(content)
+            elif (not isinstance(emotions, list)
+                    or any(e not in EMOTIONS for e in emotions)):
+                raise ValueError(
+                    f"imported 'emotions' must be a list drawn from "
+                    f"{tuple(EMOTIONS)}")
             prepared.append((mid,
                              _validate_layer(r.get("layer", "fact")),
-                             _validate_content(r["content"]),
+                             content,
                              _validate_importance(r.get("importance", 0.5)),
-                             created))
+                             created,
+                             json.dumps(emotions)))
         with self._lock:
             self._check_open()
             existing = {r[0] for r in self._conn.execute(
@@ -413,7 +642,7 @@ class LiteMemoryStore:
                 raise ValueError(f"id already exists, nothing imported: {sorted(dup)}")
             with self._conn:  # all rows or none, in file order
                 self._conn.executemany(
-                    "INSERT INTO memories VALUES (?,?,?,?,?)", prepared)
+                    "INSERT INTO memories VALUES (?,?,?,?,?,?)", prepared)
         return len(prepared)
 
 

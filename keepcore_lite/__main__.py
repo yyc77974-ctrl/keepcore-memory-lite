@@ -1,4 +1,5 @@
-"""Minimal CLI: demo / add / recall / list / stats / delete / export / import."""
+"""Minimal CLI: demo / add / recall / list / stats / delete / export / import /
+timeline / state / emotion."""
 import argparse
 import sys
 from pathlib import Path
@@ -21,6 +22,9 @@ def main(argv=None):
     d = sub.add_parser("delete"); d.add_argument("memory_id")
     e = sub.add_parser("export"); e.add_argument("path")
     i = sub.add_parser("import"); i.add_argument("path")
+    t = sub.add_parser("timeline"); t.add_argument("--export", default=None)
+    sub.add_parser("state")
+    em = sub.add_parser("emotion"); em.add_argument("emotion")
     args = p.parse_args(argv)
 
     if args.cmd == "demo":
@@ -50,6 +54,20 @@ def main(argv=None):
             print(f"exported {s.export_json(args.path)} memories to {args.path}")
         elif args.cmd == "import":
             print(f"imported {s.import_json(args.path)} memories from {args.path}")
+        elif args.cmd == "timeline":
+            if args.export:
+                print(f"exported {s.export_timeline_markdown(args.export)} "
+                      f"memories to {args.export}")
+            else:
+                for group in s.timeline():
+                    print(group["date"])
+                    for m in group["items"]:
+                        print(f"  [{m['layer']}] {m['content']}")
+        elif args.cmd == "state":
+            print(s.current_state())
+        elif args.cmd == "emotion":
+            for m in s.recall_by_emotion(args.emotion):
+                print(f"[{m['layer']}] {m['content']}")
     return 0
 
 

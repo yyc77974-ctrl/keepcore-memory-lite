@@ -31,7 +31,7 @@ Mina lives in Wuhan and works as a designer.
 When nothing clearly matches it tries to return `[]` rather than force a hit — a lexical gate, not an absolute guarantee. / 无明显匹配时尽量返回空列表而非硬凑命中；这是词法门控，不是绝对保证。
 
 Install / 安装：`pip install .` (or run from source, no install needed). API reference & Lite→Full upgrade guide: `docs/API.md`; more examples in `examples/`.
-CLI: `python -m keepcore_lite demo` · `add` / `recall` / `list` / `stats` / `delete` / `export` / `import`
+CLI: `python -m keepcore_lite demo` · `add` / `recall` / `list` / `stats` / `delete` / `export` / `import` / `timeline` / `state` / `emotion`
 Requires Python 3.10+. No dependencies to install. / 需 Python 3.10+，无需安装任何依赖。
 
 ## What's included / 精简版包含
@@ -39,7 +39,11 @@ Requires Python 3.10+. No dependencies to install. / 需 Python 3.10+，无需�
 - Layered storage (`fact` / `episode` / `method` / `preference`) in one SQLite file
 - Bilingual lexical recall with a small synonym table; tries to return empty rather than force a hit (not guaranteed)
 - Basic list / stats / delete, JSON export & import, minimal CLI
+- **Basic emotion tags** (8 categories, bilingual, negation-aware), auto-tagged on write, `recall_by_emotion()`
+- **Timeline**: memories grouped by day, exportable as a Markdown diary
+- **Basic state slots**: `current_state()` derives your current home city / employer from your own latest statements
 - 分层存储、中英双语词法召回、基础增删查、JSON 导入导出、极简命令行
+- 基础情绪标记（8 类、中英双语、否定处理）、按天分组的时间线与 Markdown 导出、基础状态槽位（当前住址/雇主只读派生）
 
 Lite recall scans all memories in memory to score them, which suits
 small local stores (hundreds to a few thousand entries); indexed
@@ -60,16 +64,18 @@ Lite is the free taste. The full edition, **Keepcore Memory 1.7.1**
 | Layered storage + bilingual lexical recall | ✅ | ✅ |
 | Trust grading T0–T4 (low-trust claims can't enter trusted recall) | — | ✅ |
 | Verbatim originals + speaker/source provenance | — | ✅ |
-| State tracking (moved house / changed job auto-update, undoable) | — | ✅ |
+| State tracking | basic: `current_state()` read-only home city / employer | ✅ six slots, auto-update with history & undo |
 | Thorough deletion (purges indexes & provenance, not just the row) | basic delete | ✅ |
 | Correction history (supersede, never silently overwrite) | — | ✅ |
 | Optional hybrid vector recall (RRF, bring your own model) | — | ✅ |
 | Evidence gate: no-answer suppression (tries to return empty instead of forcing a hit) | basic gate, not guaranteed | ✅ |
-| Attribution filtering (other people's facts don't leak into your answer) | — | ✅ |
-| Polarity / recency handling ("I don't eat X now" beats the old "I eat X") | — | ✅ |
+| Attribution filtering (other people's facts don't leak into your answer) | basic gate | ✅ full |
+| Polarity / recency handling ("I don't eat X now" beats the old "I eat X") | basic recency + update markers | ✅ full |
 | BM25 lexical scoring + indexed candidates (10k memories, ~131ms median recall on a small cloud VM) | — | ✅ |
 | Temporal recall (since/until windows, Chinese relative time) | — | ✅ |
-| Emotion tags, SM-2 retention, skill evidence gate, graph linking | — | ✅ |
+| Emotion tags | basic 8-category tags + recall by emotion | ✅ valence/arousal/intensity + emotion-aware recall |
+| Timeline | day-grouped list + Markdown export | ✅ visual timeline in live UI |
+| SM-2 retention, skill evidence gate, graph linking | — | ✅ |
 | Visual UI: memory timeline, relation graph, search provenance, trust/emotion/forgetting curves, 5s live refresh (local, read-only by default) | — | ✅ |
 | MCP server (15 tools), full CLI (18 commands), backup/restore | minimal CLI | ✅ |
 

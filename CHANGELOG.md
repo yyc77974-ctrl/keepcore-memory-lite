@@ -4,6 +4,25 @@ All notable changes to Keepcore Memory Lite are documented here.
 本文件记录精简版的重要变更。Format follows Keep a Changelog;
 versioning follows SemVer. 格式遵循 Keep a Changelog，版本遵循 SemVer。
 
+## [1.2.0] - 2026-12-30
+
+### Added / 新增
+- Basic emotion tags: 8 categories (joy/sadness/anger/fear/calm/
+  surprise/affection/gratitude), bilingual keyword lexicon with
+  negation handling ("不开心" / "not happy" do not tag joy),
+  auto-tagged on write, `recall_by_emotion()`, exported
+  `tag_emotion()`, emotion counts in `stats()`. 基础情绪标记。
+- Timeline: `timeline()` groups memories by day (optional
+  since/until), `export_timeline_markdown()` writes a readable
+  Markdown diary. 时间线与 Markdown 导出。
+- Basic state slots: `current_state()` derives current
+  `home_city` / `employer` from your own latest statements,
+  ignoring other people's facts and intended/hypothetical
+  changes. 基础状态槽位（只读派生）。
+- CLI gains `timeline` / `state` / `emotion`. Pre-1.2.0
+  databases migrate automatically (emotions column + backfill).
+  30 tests. 回归测试增至 30 个。
+
 ## [1.1.4] - 2026-12-30
 
 ### Fixed / 修复

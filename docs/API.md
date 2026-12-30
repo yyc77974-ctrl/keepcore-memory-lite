@@ -22,6 +22,10 @@ with LiteMemoryStore("memory.db") as store:   # or ":memory:"
     rows = store.list_memories(layer="preference", limit=100)
     info = store.stats()
     store.delete_memory(mid)
+    store.recall_by_emotion("joy")          # basic emotion tags
+    store.timeline()                        # grouped by day
+    store.export_timeline_markdown("diary.md")
+    store.current_state()                   # {"home_city": ..., "employer": ...}
     store.export_json("backup.json")
     store.import_json("backup.json")
 ```
@@ -37,9 +41,13 @@ with LiteMemoryStore("memory.db") as store:   # or ":memory:"
 | `delete_memory(memory_id) -> bool` | Basic row delete; `True` if a row was removed. |
 | `export_json(path) -> int` | Writes all memories as JSON; returns count. |
 | `import_json(path) -> int` | Imports `export_json` format atomically: every row is validated first, and if any row is invalid nothing is written. |
+| `recall_by_emotion(emotion, limit=20) -> list[dict]` | Newest memories with a basic emotion tag (`joy`/`sadness`/`anger`/`fear`/`calm`/`surprise`/`affection`/`gratitude`, auto-tagged on write, negation-aware). Module-level `tag_emotion(text)` is also exported. |
+| `timeline(limit=200, since=None, until=None) -> list[dict]` | Memories grouped by day, newest first: `[{"date": ..., "items": [...]}]`; inclusive ISO date bounds. |
+| `export_timeline_markdown(path) -> int` | Writes the timeline as a Markdown diary; returns count. |
+| `current_state() -> dict` | Basic read-only slots `home_city` / `employer` derived from your own latest statements (other people's facts and intended moves ignored). Automatic six-slot tracking with history/undo is full-edition. |
 | `close()` | Idempotent; also via `with`. Using a closed store raises `ValueError`. |
 
-CLI: `python -m keepcore_lite demo|add|recall|list|stats|delete|export|import`
+CLI: `python -m keepcore_lite demo|add|recall|list|stats|delete|export|import|timeline|state|emotion`
 (or `keepcore-lite ...` after `pip install .`).
 
 ## Upgrading Lite → Full / 从精简版升级到完整版
