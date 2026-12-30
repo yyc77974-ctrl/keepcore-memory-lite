@@ -52,7 +52,7 @@ _CJK = re.compile(r"[\u4e00-\u9fff]")
 # question ("我朋友搬到广州" is not where *I* live; "妈妈的生日"
 # is not *my* birthday).
 _OTHER_PERSONS = ("朋友|妈妈|爸爸|母亲|父亲|哥哥|姐姐|弟弟|妹妹|"
-                  "同事|老板|老师|同学|邻居|室友|他|她")
+                  "同事|老板|老师|同学|邻居|室友|房东|客户|他|她")
 _SELF_RESIDENCE = re.compile(
     r"(?:^|[，。；、\s])(?:上个月|上周|最近|刚|现在|目前|已经)?我"
     r"(?:上个月|上周|最近|刚|现在|目前|已经|从[^，。；]*?)?"
@@ -62,7 +62,7 @@ _OTHER_RESIDENCE = re.compile(
 # Intended / hypothetical / negated moves are not a current address:
 # "我想以后搬到深圳" / "我不打算搬到深圳" must not outrank "我住在北京".
 _HYPOTHETICAL_MOVE = re.compile(
-    r"(?:想|打算|计划|希望|准备|以后|将来|不打算|不想|不会|不搬|没搬)"
+    r"(?:想|打算|计划|希望|准备|以后|将来|不打算|不想|不会|不搬|没搬|要是|如果|假如|差点|险些|就好了|听说|据说)"
     r"[^，。；]{0,8}?(?:搬到|搬去|搬家|住到|搬)")
 _CURRENT_RESIDENCE = re.compile(r"(?:现在|目前)(?:住在|住|居住在)")
 
@@ -96,6 +96,9 @@ def _attribution_blocked(query: str, content: str) -> bool:
             and not asks_other:
         if _OTHER_RESIDENCE.search(content) \
                 and not _SELF_RESIDENCE.search(content):
+            return True
+        if re.search(r"(?:听说|据说)[^，。；]*(?:搬到|搬去|搬家|住在)", content) \
+                and not any(w in query for w in ("听说", "据说")):
             return True
         intention_query = any(w in query for w in
                               ("想", "打算", "计划", "以后", "希望"))

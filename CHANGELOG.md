@@ -4,6 +4,15 @@ All notable changes to Keepcore Memory Lite are documented here.
 本文件记录精简版的重要变更。Format follows Keep a Changelog;
 versioning follows SemVer. 格式遵循 Keep a Changelog，版本遵循 SemVer。
 
+## [1.1.4] - 2026-12-30
+
+### Fixed / 修复
+- Hearsay / hypothetical / near-miss moves （听说房东搬到深圳了 /
+  我要是搬到深圳就好了 / 我差点搬到深圳） no longer outrank my own
+  current address （我住在北京）.
+- docs/API.md: CLI list completed (delete/export/import) and the
+  Lite -> Full upgrade section updated to the one-step JSON import.
+
 ## [1.1.3] - 2026-12-30
 
 ### Fixed / 修复

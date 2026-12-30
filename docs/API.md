@@ -39,22 +39,24 @@ with LiteMemoryStore("memory.db") as store:   # or ":memory:"
 | `import_json(path) -> int` | Imports `export_json` format atomically: every row is validated first, and if any row is invalid nothing is written. |
 | `close()` | Idempotent; also via `with`. Using a closed store raises `ValueError`. |
 
-CLI: `python -m keepcore_lite demo|add|recall|list|stats`
+CLI: `python -m keepcore_lite demo|add|recall|list|stats|delete|export|import`
 (or `keepcore-lite ...` after `pip install .`).
 
 ## Upgrading Lite → Full / 从精简版升级到完整版
 
-Lite data is portable as plain JSON, but the full edition uses its
-own versioned import format and layer names, so migration is a small
-transform, not a direct file import: `export_json()` from Lite, map
-layers (`preference`/`fact` -> `profile`, `episode` -> `episode`,
-`method` -> `method`), then write rows into the full edition via its
-documented API/import tooling and re-check recall on your own
-questions before switching traffic. Old Lite rows carry no
-trust/provenance metadata; the full edition caps imported rows at low
-trust by default, so review them before treating them as trusted.
+One-step import: export from Lite with `export_json()`, then import
+the JSON file directly into the full edition (its `import_json` /
+CLI `import` accepts the Lite export list; layers
+`preference`/`fact` -> `profile`, `episode`/`method` unchanged, ids
+and timestamps preserved). Do not open a Lite `.db` file with the
+full edition. Old Lite rows carry no trust/provenance metadata; the
+full edition caps imported rows at low trust by default (use its
+preserve-trust option for your own Lite data), so review them before
+treating them as trusted.
 
-精简版数据可迁移但需转换：先 `export_json()` 导出 JSON，按上表映射
-层名（preference/fact→profile），再用完整版 API/导入工具写入，切换前
-用自己的问题复查召回。旧数据没有信任/溯源元数据，完整版默认把导入行
-压在低信任，复查后再纳入可信召回。
+一键升级：先在精简版 `export_json()` 导出 JSON，再用完整版
+`import_json` / CLI `import` 直接导入该文件（自动识别精简版导出
+列表，层名 preference/fact→profile、episode/method 不变，保留
+id 与时间）。不要用完整版直接打开精简版的 .db 文件。旧数据没有
+信任/溯源元数据，完整版默认把导入行压在低信任（自己的数据可用
+其 preserve-trust 选项），复查后再纳入可信召回。

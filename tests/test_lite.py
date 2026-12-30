@@ -260,7 +260,8 @@ class TestLiteAttribution113(unittest.TestCase):
 
     def test_other_and_intended_moves_do_not_outrank_my_address(self):
         for extra in ("我朋友搬到广州了", "我想以后搬到深圳",
-                      "我不打算搬到深圳"):
+                      "我不打算搬到深圳", "听说房东搬到深圳了",
+                      "我要是搬到深圳就好了", "我差点搬到深圳"):
             with LiteMemoryStore(":memory:") as s:
                 s.add_memory("fact", "我住在北京")
                 s.add_memory("fact", extra)
