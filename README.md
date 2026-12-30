@@ -1,2 +1,102 @@
-# keepcore-memory-lite
-Local zero-dependency memory for AI agents (Lite, MIT)
+# Keepcore Memory Lite
+
+**Free, open-source basic memory for long-running AI agents.**
+Zero runtime dependencies · one SQLite file · offline by default ·
+bilingual (English / Chinese) lexical recall · no match returns empty, never guesses.
+
+**给长期运行的 AI Agent 的免费开源基础记忆库。**
+零运行时依赖 · 单个 SQLite 文件 · 默认离线 · 中英双语词法召回 · 无匹配返回空，不瞎编。
+
+## Quickstart / 快速开始
+
+```python
+from keepcore_lite import LiteMemoryStore
+
+with LiteMemoryStore("memory.db") as store:
+    store.add_memory("preference", "我喜欢早上喝茉莉花茶。")
+    store.add_memory("fact", "Mina lives in Wuhan and works as a designer.")
+    print(store.recall("我喜欢喝什么茶？")[0]["content"])
+    print(store.recall("Where does Mina live?")[0]["content"])
+    print(store.recall("quantum chromodynamics lattice"))
+```
+
+Expected output / 预期输出：
+
+```text
+我喜欢早上喝茉莉花茶。
+Mina lives in Wuhan and works as a designer.
+[]
+```
+
+No match returns `[]` instead of guessing. / 无匹配返回空列表，不瞎编。
+
+CLI: `python -m keepcore_lite demo` · `add` / `recall` / `list` / `stats`
+Requires Python 3.10+. No dependencies to install. / 需 Python 3.10+，无需安装任何依赖。
+
+## What's included / 精简版包含
+
+- Layered storage (`fact` / `episode` / `method` / `preference`) in one SQLite file
+- Bilingual lexical recall with a small synonym table; empty result instead of guessing
+- Basic list / stats / delete, JSON export & import, minimal CLI
+- 分层存储、中英双语词法召回、基础增删查、JSON 导入导出、极简命令行
+
+Lite recall scans all memories in memory to score them, which suits
+small local stores (hundreds to a few thousand entries); indexed
+retrieval at larger scale is a full-edition feature. `import_json`
+only guarantees the format written by `export_json` (a JSON list of
+objects with a required `content` field, optional `layer` /
+`importance`); other shapes are not validated and may raise.
+精简版召回为全量内存扫描打分，适合小规模本地试用（几百到几千条）；
+大规模索引检索是完整版功能。`import_json` 只保证导入
+`export_json` 导出的格式，其他格式不做校验、可能报错。
+
+## Lite vs. Full / 精简版与完整版区别
+
+Lite is the free taste. The full edition, **Keepcore Memory 1.1.0**
+(1,118 tests), adds the trust layer this edition deliberately omits:
+
+| Capability | Lite (free) | Full 1.1.0 |
+|---|---|---|
+| Layered storage + bilingual lexical recall | ✅ | ✅ |
+| Trust grading T0–T4 (low-trust claims can't enter trusted recall) | — | ✅ |
+| Verbatim originals + speaker/source provenance | — | ✅ |
+| State tracking (moved house / changed job auto-update, undoable) | — | ✅ |
+| Thorough deletion (purges indexes & provenance, not just the row) | basic delete | ✅ |
+| Correction history (supersede, never silently overwrite) | — | ✅ |
+| Optional hybrid vector recall (RRF, bring your own model) | — | ✅ |
+| Evidence gate: no-answer suppression (returns empty instead of forcing a hit) | basic empty-on-no-match | ✅ |
+| Attribution filtering (other people's facts don't leak into your answer) | — | ✅ |
+| Polarity / recency handling ("I don't eat X now" beats the old "I eat X") | — | ✅ |
+| MCP server (15 tools), full CLI (18 commands), backup/restore | minimal CLI | ✅ |
+
+**Full edition: USD 29 one-time, launch early-bird USD 9.**
+完整版原价 29 美元，首发早鸟 9 美元，一次性买断。
+Full edition on public benchmarks (retrieval track, no LLM judge, default lexical): LongMemEval-S cleaned 500 questions recall_all@5 0.734 / @10 0.851, knowledge-update @5 0.903; MemoryAgentBench single-hop conflict resolution evidence-surfacing top5 0.99-1.00 (not the official reader score). / 完整版公开基准（检索轨、无 LLM 裁判、默认词法）：LongMemEval-S cleaned 500 题 recall_all@5 0.734 / @10 0.851、知识更新 @5 0.903；MemoryAgentBench 单跳冲突消解证据浮现 top5 0.99-1.00（非官方 reader 分数）。
+Purchase / 购买链接：https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD
+
+Honest limits of the full edition, stated up front: state tracking covers
+two slots (home city, employer) and is opt-in (off by default); optional
+vector recall was measured with small embedding models, not large ones —
+treat those numbers as a floor, not a ceiling; macOS is not yet verified
+on real hardware. / 完整版边界如实声明：状态追踪两槽位、默认关；
+可选向量召回为小嵌入模型实测、非大模型，数字是下限不是上限；
+macOS 未实机验证。
+
+## Development / 开发
+
+```bash
+python -m unittest discover -s tests -v
+python examples/quickstart.py
+python -m keepcore_lite demo
+```
+
+Contributions welcome — see `CONTRIBUTING.md`. Security reports: see
+`SECURITY.md`. 欢迎贡献，见 `CONTRIBUTING.md`；安全问题见 `SECURITY.md`。
+
+## License / 许可证
+
+Lite edition: **MIT** (see `LICENSE`). The full edition is sold under a
+separate commercial license; this MIT grant covers only the Lite code in
+this repository and does not extend to the full edition.
+精简版采用 MIT 许可证；完整版为独立商业授权，本仓库的 MIT 授权仅覆盖
+精简版代码，不延伸至完整版。

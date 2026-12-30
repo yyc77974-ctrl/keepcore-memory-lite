@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "keepcore-memory-lite"
+version = "1.1.0"
+description = "Free open-source basic memory for long-running AI agents: layered SQLite storage and bilingual lexical recall, zero dependencies."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Keepcore Memory contributors" }]
+classifiers = ["License :: OSI Approved :: MIT License", "Programming Language :: Python :: 3", "Topic :: Scientific/Engineering :: Artificial Intelligence"]
+dependencies = []
+keywords = ["memory", "sqlite", "agent", "ai-agent", "recall", "local-first", "chinese"]
+
+[project.scripts]
+keepcore-lite = "keepcore_lite.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["keepcore_lite*"]
