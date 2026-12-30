@@ -31,7 +31,7 @@ with LiteMemoryStore("memory.db") as store:   # or ":memory:"
 | `LiteMemoryStore(path="keepcore_lite.db")` | One SQLite file; `":memory:"` for ephemeral. Thread-safe to share one instance; file stores use WAL + busy timeout. |
 | `add_memory(layer, content, importance=0.5) -> str` | `layer` ∈ `fact`/`episode`/`method`/`preference`; `content` non-empty string; `importance` a number in [0, 1]. Invalid values raise `TypeError`/`ValueError`. Returns the memory id. |
 | `add(content, layer="fact", **kw) -> str` | Convenience alias. |
-| `recall(query, limit=5) -> list[dict]` | Bilingual lexical recall; returns `[]` on no match (never guesses). Each hit: `id`, `layer`, `content`, `importance`, `score`, `created_at`. |
+| `recall(query, limit=5) -> list[dict]` | Bilingual lexical recall; tries to return `[]` when nothing clearly matches (lexical gate, not a guarantee). Each hit: `id`, `layer`, `content`, `importance`, `score`, `created_at`. |
 | `list_memories(layer=None, limit=100) -> list[dict]` | Newest first; optional layer filter (validated). |
 | `stats() -> dict` | `{"total_memories": int, "layers": {layer: count}}`. |
 | `delete_memory(memory_id) -> bool` | Basic row delete; `True` if a row was removed. |

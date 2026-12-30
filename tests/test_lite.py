@@ -254,5 +254,41 @@ class TestLiteRecallHardening112(unittest.TestCase):
             self.assertIn("Wuhan", run("recall", "Where does Mina live?"))
 
 
+class TestLiteAttribution113(unittest.TestCase):
+    """Regression: other people's / intended moves must not outrank
+    my own current address; mom's birthday is not my birthday."""
+
+    def test_other_and_intended_moves_do_not_outrank_my_address(self):
+        for extra in ("我朋友搬到广州了", "我想以后搬到深圳",
+                      "我不打算搬到深圳"):
+            with LiteMemoryStore(":memory:") as s:
+                s.add_memory("fact", "我住在北京")
+                s.add_memory("fact", extra)
+                hits = s.recall("我住在哪里")
+                self.assertTrue(hits, extra)
+                self.assertIn("北京", hits[0]["content"], extra)
+
+    def test_asking_about_friend_or_intention_still_works(self):
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("fact", "我住在北京")
+            s.add_memory("fact", "我朋友搬到广州了")
+            s.add_memory("fact", "我打算以后搬到深圳")
+            self.assertIn("广州",
+                          s.recall("我朋友住在哪里")[0]["content"])
+            self.assertIn("深圳",
+                          s.recall("我打算搬到哪里")[0]["content"])
+            self.assertIn("北京", s.recall("我住在哪里")[0]["content"])
+
+    def test_moms_birthday_is_not_my_birthday(self):
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("fact", "妈妈的生日是三月十五号。")
+            self.assertEqual(s.recall("我的生日是什么时候"), [])
+            self.assertIn("三月十五",
+                          s.recall("妈妈生日是什么时候")[0]["content"])
+            s.add_memory("fact", "我的生日是六月一号。")
+            self.assertIn("六月一号",
+                          s.recall("我的生日是什么时候")[0]["content"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,6 +4,21 @@ All notable changes to Keepcore Memory Lite are documented here.
 本文件记录精简版的重要变更。Format follows Keep a Changelog;
 versioning follows SemVer. 格式遵循 Keep a Changelog，版本遵循 SemVer。
 
+## [1.1.3] - 2026-12-30
+
+### Fixed / 修复
+- Basic attribution gate: another person's move （我朋友搬到广州） or a
+  merely intended/negated move （我想以后搬到深圳 / 我不打算搬到深圳）
+  no longer outranks my own current address （我住在北京）; asking
+  about the friend or the intention still recalls them. 归属门控：
+  他人搬家与意向/否定搬家不压过本人住址。
+- "妈妈的生日" no longer answers "我的生日是什么时候" (returns `[]`
+  when only mom's birthday is stored). 妈妈生日不答我的生日。
+- Wording softened: empty-on-no-match is a lexical gate that *tries*
+  to return empty, not an absolute guarantee. 文案改弱承诺。
+- Full-edition test count synced to 1,124 in README. 完整版测试数
+  同步 1,124。24 tests. 回归测试增至 24 个。
+
 ## [1.1.2] - 2026-12-30
 
 ### Fixed / 修复

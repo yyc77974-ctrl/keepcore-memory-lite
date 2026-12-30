@@ -48,6 +48,70 @@ _UPDATE_MARKERS = ("搬到", "搬去", "现在", "已经", "改成", "换成", "
                    "不吃", "不喝", "不用", "辞职", "入职", "上个月", "最近")
 _WORD = re.compile(r"[a-z0-9]+")
 _CJK = re.compile(r"[\u4e00-\u9fff]")
+# Other-person subjects whose facts must not answer a first-person
+# question ("我朋友搬到广州" is not where *I* live; "妈妈的生日"
+# is not *my* birthday).
+_OTHER_PERSONS = ("朋友|妈妈|爸爸|母亲|父亲|哥哥|姐姐|弟弟|妹妹|"
+                  "同事|老板|老师|同学|邻居|室友|他|她")
+_SELF_RESIDENCE = re.compile(
+    r"(?:^|[，。；、\s])(?:上个月|上周|最近|刚|现在|目前|已经)?我"
+    r"(?:上个月|上周|最近|刚|现在|目前|已经|从[^，。；]*?)?"
+    r"(?:住在|搬到|搬去|搬家到|居住在|住)")
+_OTHER_RESIDENCE = re.compile(
+    rf"(?:{_OTHER_PERSONS})[^，。；]{{0,6}}?(?:住在|搬到|搬去|搬家到|居住)")
+# Intended / hypothetical / negated moves are not a current address:
+# "我想以后搬到深圳" / "我不打算搬到深圳" must not outrank "我住在北京".
+_HYPOTHETICAL_MOVE = re.compile(
+    r"(?:想|打算|计划|希望|准备|以后|将来|不打算|不想|不会|不搬|没搬)"
+    r"[^，。；]{0,8}?(?:搬到|搬去|搬家|住到|搬)")
+_CURRENT_RESIDENCE = re.compile(r"(?:现在|目前)(?:住在|住|居住在)")
+
+
+def _attribution_blocked(query: str, content: str) -> bool:
+    """Basic attribution gate (Lite subset of the full edition's).
+
+    Blocks another person's fact, or a merely intended/negated move,
+    from answering a first-person current-state question. Questions
+    that ask about that person ("我朋友住在哪里", "妈妈生日") or
+    about the intention itself ("我打算搬到哪里") are not blocked.
+    """
+    q = query.lower()
+    c = content.lower()
+    # Possessive attribute: "我的生日" vs "妈妈的生日".
+    m = re.search(r"我的([\u4e00-\u9fff]{2,4})", query)
+    if m:
+        noun = m.group(1)
+        for cand in (noun, noun[:2]):
+            if (re.search(rf"(?:{_OTHER_PERSONS})的?{cand}", content)
+                    and f"我的{cand}" not in content
+                    and f"我{cand}" not in content):
+                return True
+    if "my birthday" in q and "birthday" in c and "my birthday" not in c:
+        if any(p in c for p in ("mom", "mother", "dad", "father",
+                                 "friend", "his", "her")):
+            return True
+    # Residence: first-person question not naming another person.
+    asks_other = bool(re.search(rf"(?:{_OTHER_PERSONS})", query))
+    if "我" in query and any(w in query for w in ("住", "搬")) \
+            and not asks_other:
+        if _OTHER_RESIDENCE.search(content) \
+                and not _SELF_RESIDENCE.search(content):
+            return True
+        intention_query = any(w in query for w in
+                              ("想", "打算", "计划", "以后", "希望"))
+        if _HYPOTHETICAL_MOVE.search(content) and not intention_query \
+                and not _CURRENT_RESIDENCE.search(content):
+            return True
+    if re.search(r"where do i live", q):
+        if re.search(r"\b(friend|mom|mother|dad|father|he|she)\b[^.]*"
+                     r"\b(lives|moved|moving)\b", c) \
+                and not re.search(r"\bi (live|moved)\b", c):
+            return True
+        if re.search(r"\b(want|plan|planning|hope|won't|will not|"
+                     r"don't plan)\b[^.]*\bmove\b", c) \
+                and "plan" not in q and "want" not in q:
+            return True
+    return False
 
 
 def _tokens(text: str) -> list[str]:
@@ -180,7 +244,8 @@ class LiteMemoryStore:
 
     # -- read ----------------------------------------------------------
     def recall(self, query: str, limit: int = 5) -> list[dict]:
-        """Lexical recall. Returns [] when nothing matches (no guessing).
+        """Lexical recall. Tries to return [] when nothing clearly
+        matches (a lexical gate, not an absolute guarantee).
 
         Lite scans all memories in memory to score them; that is fine
         for small local stores (hundreds to a few thousand entries).
@@ -209,6 +274,8 @@ class LiteMemoryStore:
         q_meaningful = {t for t in _tokens(query)}
         scored = []
         for idx, (row, doc) in enumerate(docs):
+            if _attribution_blocked(query, row["content"]):
+                continue
             score = 0.0
             matched = set()
             for tok, qw in q.items():

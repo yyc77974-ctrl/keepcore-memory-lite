@@ -2,10 +2,10 @@
 
 **Free, open-source basic memory for long-running AI agents.**
 Zero runtime dependencies · one SQLite file · offline by default ·
-bilingual (English / Chinese) lexical recall · no match returns empty, never guesses.
+bilingual (English / Chinese) lexical recall · tries to return empty when nothing clearly matches (lexical gate, not a guarantee).
 
 **给长期运行的 AI Agent 的免费开源基础记忆库。**
-零运行时依赖 · 单个 SQLite 文件 · 默认离线 · 中英双语词法召回 · 无匹配返回空，不瞎编。
+零运行时依赖 · 单个 SQLite 文件 · 默认离线 · 中英双语词法召回 · 无明显匹配时尽量返回空（词法门控，非绝对保证）。
 
 ## Quickstart / 快速开始
 
@@ -28,7 +28,7 @@ Mina lives in Wuhan and works as a designer.
 []
 ```
 
-No match returns `[]` instead of guessing. / 无匹配返回空列表，不瞎编。
+When nothing clearly matches it tries to return `[]` rather than force a hit — a lexical gate, not an absolute guarantee. / 无明显匹配时尽量返回空列表而非硬凑命中；这是词法门控，不是绝对保证。
 
 Install / 安装：`pip install .` (or run from source, no install needed). API reference & Lite→Full upgrade guide: `docs/API.md`; more examples in `examples/`.
 CLI: `python -m keepcore_lite demo` · `add` / `recall` / `list` / `stats` / `delete` / `export` / `import`
@@ -37,7 +37,7 @@ Requires Python 3.10+. No dependencies to install. / 需 Python 3.10+，无需�
 ## What's included / 精简版包含
 
 - Layered storage (`fact` / `episode` / `method` / `preference`) in one SQLite file
-- Bilingual lexical recall with a small synonym table; empty result instead of guessing
+- Bilingual lexical recall with a small synonym table; tries to return empty rather than force a hit (not guaranteed)
 - Basic list / stats / delete, JSON export & import, minimal CLI
 - 分层存储、中英双语词法召回、基础增删查、JSON 导入导出、极简命令行
 
@@ -53,7 +53,7 @@ file-backed stores use WAL + busy timeout.
 ## Lite vs. Full / 精简版与完整版区别
 
 Lite is the free taste. The full edition, **Keepcore Memory 1.1.0**
-(1,118 tests), adds the trust layer this edition deliberately omits:
+(1,124 tests), adds the trust layer this edition deliberately omits:
 
 | Capability | Lite (free) | Full 1.1.0 |
 |---|---|---|
@@ -64,7 +64,7 @@ Lite is the free taste. The full edition, **Keepcore Memory 1.1.0**
 | Thorough deletion (purges indexes & provenance, not just the row) | basic delete | ✅ |
 | Correction history (supersede, never silently overwrite) | — | ✅ |
 | Optional hybrid vector recall (RRF, bring your own model) | — | ✅ |
-| Evidence gate: no-answer suppression (returns empty instead of forcing a hit) | basic empty-on-no-match | ✅ |
+| Evidence gate: no-answer suppression (tries to return empty instead of forcing a hit) | basic gate, not guaranteed | ✅ |
 | Attribution filtering (other people's facts don't leak into your answer) | — | ✅ |
 | Polarity / recency handling ("I don't eat X now" beats the old "I eat X") | — | ✅ |
 | MCP server (15 tools), full CLI (18 commands), backup/restore | minimal CLI | ✅ |
