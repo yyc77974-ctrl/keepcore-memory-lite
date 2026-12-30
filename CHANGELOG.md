@@ -4,6 +4,24 @@ All notable changes to Keepcore Memory Lite are documented here.
 本文件记录精简版的重要变更。Format follows Keep a Changelog;
 versioning follows SemVer. 格式遵循 Keep a Changelog，版本遵循 SemVer。
 
+## [1.1.2] - 2026-12-30
+
+### Fixed / 修复
+- Recall evidence gate: function/question phrases （我的/多少/什么…)
+  are never evidence, so no-answer questions return `[]` instead of
+  an irrelevant hit; a single content character query （猫） now
+  recalls, while one shared character in a longer question does not.
+  召回证据门：功能词不算匹配、无答案返回空、单字可召回。
+- Newer statements outrank older ones on the same topic (recency +
+  update markers 搬到/现在/不再）; small synonym additions
+  （忌口↔过敏、住↔搬到）. 新句优先排序与同义扩充。
+- Export/import round-trip preserves `id`, `created_at`, and order;
+  duplicate ids fail atomically. 导出导入保留 ID/时间/顺序。
+- `PRAGMA secure_delete=ON` + WAL checkpoint on delete, so deleted
+  text does not linger in the database file. 删除清零。
+- CLI gains `delete` / `export` / `import`. CLI 补删除与导入导出。
+- 21 tests. 回归测试增至 21 个。
+
 ## [1.1.1] - 2026-12-30
 
 ### Fixed / 修复

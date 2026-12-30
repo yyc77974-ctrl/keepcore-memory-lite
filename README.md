@@ -31,7 +31,7 @@ Mina lives in Wuhan and works as a designer.
 No match returns `[]` instead of guessing. / 无匹配返回空列表，不瞎编。
 
 Install / 安装：`pip install .` (or run from source, no install needed). API reference & Lite→Full upgrade guide: `docs/API.md`; more examples in `examples/`.
-CLI: `python -m keepcore_lite demo` · `add` / `recall` / `list` / `stats`
+CLI: `python -m keepcore_lite demo` · `add` / `recall` / `list` / `stats` / `delete` / `export` / `import`
 Requires Python 3.10+. No dependencies to install. / 需 Python 3.10+，无需安装任何依赖。
 
 ## What's included / 精简版包含

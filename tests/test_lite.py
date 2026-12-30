@@ -181,5 +181,78 @@ class TestChineseRecallSet(unittest.TestCase):
             self.assertEqual(s.recall("量子色动力学格点计算"), [])
 
 
+class TestLiteRecallHardening112(unittest.TestCase):
+    """Regression for external review findings (1.1.2)."""
+
+    def test_function_words_are_not_evidence(self):
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("fact", "我的猫很可爱")
+            self.assertEqual(s.recall("我的护照号码是多少"), [])
+            self.assertEqual(s.recall("我的生日是什么时候"), [])
+
+    def test_newer_statement_outranks_older(self):
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("fact", "我住在北京")
+            s.add_memory("fact", "上个月我搬到上海了")
+            hits = s.recall("我住在哪里")
+            self.assertTrue(hits)
+            self.assertIn("上海", hits[0]["content"])
+
+    def test_paraphrase_and_single_char(self):
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("fact", "我对花生过敏")
+            s.add_memory("fact", "我的猫很可爱")
+            self.assertIn("过敏", s.recall("我有什么忌口")[0]["content"])
+            self.assertIn("猫", s.recall("猫")[0]["content"])
+
+    def test_export_import_preserves_id_time_order(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "out.json"
+            with LiteMemoryStore(":memory:") as s:
+                ids = [s.add_memory("fact", f"note {i} about jasmine")
+                       for i in range(3)]
+                before = list(reversed(s.list_memories()))  # chronological
+                s.export_json(p)
+            with LiteMemoryStore(":memory:") as s2:
+                self.assertEqual(s2.import_json(p), 3)
+                after = list(reversed(s2.list_memories()))
+                self.assertEqual([m["id"] for m in after], ids)
+                self.assertEqual([m["created_at"] for m in after],
+                                 [m["created_at"] for m in before])
+                # Re-importing the same ids fails atomically.
+                with self.assertRaises(ValueError):
+                    s2.import_json(p)
+                self.assertEqual(s2.stats()["total_memories"], 3)
+
+    def test_secure_delete_removes_text_from_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            db = Path(d) / "m.db"
+            secret = "unique-secret-passphrase-xyzzy"
+            with LiteMemoryStore(db) as s:
+                mid = s.add_memory("fact", f"my code is {secret}")
+                self.assertTrue(s.delete_memory(mid))
+            blob = db.read_bytes()
+            wal = Path(str(db) + "-wal")
+            if wal.exists():
+                blob += wal.read_bytes()
+            self.assertNotIn(secret.encode(), blob)
+
+    def test_cli_delete_export_import(self):
+        import subprocess
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            db = str(Path(d) / "m.db")
+            out = str(Path(d) / "out.json")
+            def run(*args):
+                return subprocess.run(
+                    [sys.executable, "-m", "keepcore_lite", "--db", db, *args],
+                    cwd=root, capture_output=True, text=True, check=True).stdout
+            mid = run("add", "Mina lives in Wuhan.").strip()
+            self.assertIn("exported 1", run("export", out))
+            self.assertIn("deleted", run("delete", mid))
+            self.assertIn("imported 1", run("import", out))
+            self.assertIn("Wuhan", run("recall", "Where does Mina live?"))
+
+
 if __name__ == "__main__":
     unittest.main()

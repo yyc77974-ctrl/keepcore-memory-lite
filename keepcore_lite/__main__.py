@@ -1,4 +1,4 @@
-"""Minimal CLI: demo / add / recall / list / stats."""
+"""Minimal CLI: demo / add / recall / list / stats / delete / export / import."""
 import argparse
 import sys
 from pathlib import Path
@@ -15,7 +15,12 @@ def main(argv=None):
     a = sub.add_parser("add"); a.add_argument("content")
     a.add_argument("--layer", default="fact")
     r = sub.add_parser("recall"); r.add_argument("query")
-    sub.add_parser("list"); sub.add_parser("stats")
+    r.add_argument("--limit", type=int, default=5)
+    lst = sub.add_parser("list"); lst.add_argument("--layer", default=None)
+    sub.add_parser("stats")
+    d = sub.add_parser("delete"); d.add_argument("memory_id")
+    e = sub.add_parser("export"); e.add_argument("path")
+    i = sub.add_parser("import"); i.add_argument("path")
     args = p.parse_args(argv)
 
     if args.cmd == "demo":
@@ -32,13 +37,19 @@ def main(argv=None):
         if args.cmd == "add":
             print(s.add_memory(args.layer, args.content))
         elif args.cmd == "recall":
-            for h in s.recall(args.query):
+            for h in s.recall(args.query, limit=args.limit):
                 print(f"[{h['layer']}] {h['score']:.3f} {h['content']}")
         elif args.cmd == "list":
-            for m in s.list_memories():
-                print(f"[{m['layer']}] {m['content']}")
+            for m in s.list_memories(layer=args.layer):
+                print(f"{m['id']} [{m['layer']}] {m['content']}")
         elif args.cmd == "stats":
             print(s.stats())
+        elif args.cmd == "delete":
+            print("deleted" if s.delete_memory(args.memory_id) else "not found")
+        elif args.cmd == "export":
+            print(f"exported {s.export_json(args.path)} memories to {args.path}")
+        elif args.cmd == "import":
+            print(f"imported {s.import_json(args.path)} memories from {args.path}")
     return 0
 
 

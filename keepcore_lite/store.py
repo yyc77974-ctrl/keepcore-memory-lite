@@ -20,16 +20,32 @@ LAYERS = ("fact", "episode", "method", "preference")
 # Small built-in synonym table so paraphrases still match (Lite subset).
 _SYNONYMS = {
     "喜欢": ["爱", "偏好", "prefer", "like", "love"],
-    "住": ["居住", "live", "lives", "home"],
+    "住": ["居住", "搬", "搬到", "live", "lives", "home"],
+    "住在": ["搬到", "搬", "居住"],
+    "搬": ["住", "住在"],
+    "搬到": ["住在", "住"],
+    "忌口": ["过敏"],
+    "过敏": ["忌口"],
     "工作": ["上班", "职业", "work", "job"],
     "名字": ["叫", "name", "called"],
     "prefer": ["like", "love", "喜欢"],
     "live": ["lives", "home", "住"],
     "work": ["job", "工作"],
 }
-_STOP = set("的了是我们在有和就都不人这一个上也到说要去你会着没有看好自己他她它吗呢吧啊") | set(
+_STOP = set("的了是我们在有和就都不人这一个上也到说要去你会着没有看好自己他她它吗呢吧啊我你") | set(
     "the a an is are was were i you he she it we they my your his her "
     "what where when who how do does did to of in on at for and or".split())
+# Function-word / question phrases: never evidence on their own, even
+# though some characters are not single-char stopwords (e.g. 我的/多少).
+_STOP_PHRASES = {
+    "我的", "你的", "他的", "她的", "它的", "我们", "你们", "他们", "她们",
+    "什么", "多少", "哪里", "哪儿", "怎么", "怎样", "为什么", "是不是",
+    "有没有", "可以", "请问", "告诉", "知道", "这个", "那个", "这些", "那些",
+}
+# Words signalling a newer state; a matching newer statement outranks
+# an older one on the same topic.
+_UPDATE_MARKERS = ("搬到", "搬去", "现在", "已经", "改成", "换成", "不再",
+                   "不吃", "不喝", "不用", "辞职", "入职", "上个月", "最近")
 _WORD = re.compile(r"[a-z0-9]+")
 _CJK = re.compile(r"[\u4e00-\u9fff]")
 
@@ -39,15 +55,23 @@ def _tokens(text: str) -> list[str]:
     toks = [t for t in _WORD.findall(text) if t not in _STOP and len(t) > 1]
     cjk = _CJK.findall(text)
     toks += [c for c in cjk if c not in _STOP]
-    toks += ["".join(cjk[i:i + 2]) for i in range(len(cjk) - 1)]
+    for i in range(len(cjk) - 1):
+        bigram = "".join(cjk[i:i + 2])
+        # Drop pure-stopword and function/question bigrams (我的/我们/多少)
+        # so they can never be the reason a memory is returned.
+        if bigram in _STOP_PHRASES:
+            continue
+        if all(c in _STOP for c in bigram):
+            continue
+        toks.append(bigram)
     return toks
 
 
 def _is_strong(tok: str) -> bool:
-    """A hit is strong evidence only if it is a multi-character token
-    containing at least one non-stopword character. A pure-stopword
-    CJK bigram (e.g. \u6211\u4eec / \u662f\u7684) is not evidence."""
-    return len(tok) > 1 and any(c not in _STOP for c in tok)
+    """Strong evidence: a multi-character token with a non-stopword
+    character, excluding function/question phrases."""
+    return (len(tok) > 1 and tok not in _STOP_PHRASES
+            and any(c not in _STOP for c in tok))
 
 
 def _expand(tokens: list[str]) -> Counter:
@@ -106,8 +130,12 @@ class LiteMemoryStore:
         self._closed = False
         self._conn = sqlite3.connect(str(path), timeout=5.0,
                                      check_same_thread=False)
+        self._path = str(path)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA busy_timeout = 5000")
+        # Overwrite freed pages with zeros so deleted text does not
+        # linger in the database file.
+        self._conn.execute("PRAGMA secure_delete = ON")
         if str(path) != ":memory:":
             self._conn.execute("PRAGMA journal_mode = WAL")
         self._conn.execute(
@@ -166,23 +194,48 @@ class LiteMemoryStore:
             return []
         with self._lock:
             self._check_open()
-            rows = self._conn.execute("SELECT * FROM memories").fetchall()
+            rows = self._conn.execute(
+                "SELECT rowid AS _seq, * FROM memories "
+                "ORDER BY created_at, rowid").fetchall()
         docs = [(r, Counter(_tokens(r["content"]))) for r in rows]
         df = Counter()
         for _, d in docs:
             df.update(set(d))
         n = max(len(docs), 1)
+        # Evidence gate: a hit needs a strong token, or a single
+        # content character covering (nearly) the whole query
+        # (e.g. query "猫"). One shared character inside a longer
+        # question ("今天天气怎么样" vs "昨天…") is not evidence.
+        q_meaningful = {t for t in _tokens(query)}
         scored = []
-        for row, doc in docs:
+        for idx, (row, doc) in enumerate(docs):
             score = 0.0
+            matched = set()
             for tok, qw in q.items():
                 if tok in doc:
+                    matched.add(tok)
                     idf = math.log(1 + n / (1 + df[tok]))
                     score += qw * idf * (1 + math.log(doc[tok]))
-            strong = any(_is_strong(tok) for tok in q if tok in doc)
-            if score > 0 and strong:
-                scored.append((score * (0.7 + 0.6 * row["importance"]), row))
-        scored.sort(key=lambda x: -x[0])
+            if score <= 0:
+                continue
+            strong = any(_is_strong(tok) for tok in matched)
+            coverage = (len(matched & q_meaningful) / len(q_meaningful)
+                        if q_meaningful else 0.0)
+            single_char_ok = (len(q_meaningful) <= 2 and coverage >= 0.5
+                              and any(len(t) == 1 and t not in _STOP
+                                      for t in matched))
+            if not (strong or single_char_ok):
+                continue
+            if not strong and coverage < 0.5:
+                continue
+            # Recency: newer statements outrank older ones on the
+            # same topic; update markers ("搬到/现在/不再") boost more.
+            recency = idx / max(len(docs) - 1, 1) if len(docs) > 1 else 1.0
+            factor = (0.7 + 0.6 * row["importance"]) * (0.8 + 0.45 * recency)
+            if any(m in row["content"] for m in _UPDATE_MARKERS):
+                factor *= 1.35
+            scored.append((score * factor, row))
+        scored.sort(key=lambda x: (-x[0], -x[1]["_seq"]))
         return [{"id": r["id"], "layer": r["layer"], "content": r["content"],
                  "importance": r["importance"], "score": round(s, 3),
                  "created_at": r["created_at"]} for s, r in scored[:limit]]
@@ -222,12 +275,21 @@ class LiteMemoryStore:
             with self._conn:
                 cur = self._conn.execute(
                     "DELETE FROM memories WHERE id=?", (memory_id,))
-            return cur.rowcount > 0
+            deleted = cur.rowcount > 0
+            if deleted and self._path != ":memory:":
+                # Flush the WAL so zeroed pages reach the main file
+                # and no copy of the deleted text remains on disk.
+                self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            return deleted
 
     def export_json(self, path: str | Path) -> int:
         if not isinstance(path, (str, Path)) or not str(path):
             raise TypeError("path must be a non-empty string or Path")
-        rows = self.list_memories(limit=1_000_000)
+        with self._lock:
+            self._check_open()
+            rows = [dict(r) for r in self._conn.execute(
+                "SELECT id, layer, content, importance, created_at "
+                "FROM memories ORDER BY created_at, rowid").fetchall()]
         Path(path).write_text(json.dumps(rows, ensure_ascii=False, indent=2),
                               encoding="utf-8")
         return len(rows)
@@ -236,9 +298,12 @@ class LiteMemoryStore:
         """Import rows previously written by export_json(), atomically.
 
         The file must be a JSON list of objects with a required
-        "content" field and optional "layer" / "importance". Every row
-        is validated before anything is written; if any row is invalid,
-        nothing is imported.
+        "content" field and optional "layer" / "importance" / "id" /
+        "created_at". Exported id and created_at are preserved (and
+        file order is kept), so a round-trip does not lose identity,
+        timestamps, or old/new ordering. Every row is validated
+        before anything is written; if any row is invalid or an id
+        duplicates an existing/file row, nothing is imported.
         """
         if not isinstance(path, (str, Path)) or not str(path):
             raise TypeError("path must be a non-empty string or Path")
@@ -246,20 +311,39 @@ class LiteMemoryStore:
         if not isinstance(rows, list):
             raise ValueError("import file must contain a JSON list")
         prepared = []
+        seen_ids = set()
         for r in rows:
             if not isinstance(r, dict) or "content" not in r:
                 raise ValueError("each imported row must be an object with 'content'")
-            prepared.append((_validate_layer(r.get("layer", "fact")),
+            mid = r.get("id") or uuid.uuid4().hex[:16]
+            if not isinstance(mid, str) or not mid.strip():
+                raise ValueError("imported 'id' must be a non-empty string")
+            if mid in seen_ids:
+                raise ValueError(f"duplicate id in import file: {mid}")
+            seen_ids.add(mid)
+            created = r.get("created_at") or datetime.now(timezone.utc).isoformat()
+            if not isinstance(created, str):
+                raise ValueError("imported 'created_at' must be an ISO string")
+            try:
+                datetime.fromisoformat(created.replace("Z", "+00:00"))
+            except ValueError:
+                raise ValueError(
+                    "imported 'created_at' must be an ISO timestamp") from None
+            prepared.append((mid,
+                             _validate_layer(r.get("layer", "fact")),
                              _validate_content(r["content"]),
-                             _validate_importance(r.get("importance", 0.5))))
-        now = datetime.now(timezone.utc).isoformat()
+                             _validate_importance(r.get("importance", 0.5)),
+                             created))
         with self._lock:
             self._check_open()
-            with self._conn:  # all rows or none
+            existing = {r[0] for r in self._conn.execute(
+                "SELECT id FROM memories").fetchall()}
+            dup = seen_ids & existing
+            if dup:
+                raise ValueError(f"id already exists, nothing imported: {sorted(dup)}")
+            with self._conn:  # all rows or none, in file order
                 self._conn.executemany(
-                    "INSERT INTO memories VALUES (?,?,?,?,?)",
-                    [(uuid.uuid4().hex[:16], layer, content, importance, now)
-                     for layer, content, importance in prepared])
+                    "INSERT INTO memories VALUES (?,?,?,?,?)", prepared)
         return len(prepared)
 
 

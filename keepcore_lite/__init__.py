@@ -10,4 +10,4 @@ hybrid vector recall, or MCP server. See README for the comparison.
 from .store import LAYERS, LiteMemoryStore, MemoryStore
 
 __all__ = ["LAYERS", "LiteMemoryStore", "MemoryStore"]
-__version__ = "1.1.1"
+__version__ = "1.1.2"
