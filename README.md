@@ -1,5 +1,8 @@
 # Keepcore Memory Lite
 
+这是免费开源的 Lite 版。想要更全的？完整版 Keepcore Memory 1.7.3 —— 首发早鸟 9 美元（原价 29 美元），一次性买断，[点这里买](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
+This is the free, open-source Lite edition. Want the full thing? Keepcore Memory 1.7.3 — USD 9 launch early-bird (reg. USD 29), one-time purchase, [buy here](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
+
 **Free, open-source basic memory for long-running AI agents.**
 Zero runtime dependencies · one SQLite file · offline by default ·
 bilingual (English / Chinese) lexical recall · tries to return empty when nothing clearly matches (lexical gate, not a guarantee).
