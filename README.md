@@ -92,6 +92,44 @@ embedding models (a floor, not a ceiling); macOS not yet verified on real
 hardware. / 谦虚一句：状态追踪六槽位默认关；向量为小模型实测（下限）；
 macOS 未实机验证。
 
+## SillyTavern extension / 酒馆扩展
+
+Play SillyTavern and your character keeps forgetting — or worse,
+confidently misremembering? There's a free **Keepcore Memory
+extension for SillyTavern** in [`sillytavern-extension/`](sillytavern-extension/):
+chat is stored automatically, isolated per character, and relevant
+memories are injected before generation. Newer statements outrank
+older ones ("moved to Shenzhen" beats the old "live in Beijing"),
+another person's facts don't leak into first-person answers (your
+friend living in Guangzhou won't become *you* living in Guangzhou),
+and when nothing clearly matches, nothing is injected instead of
+forcing a hit. Everything stays in your browser's IndexedDB — no
+server, no API key. Manual install: copy the `sillytavern-extension`
+folder into `data/<your-user-handle>/extensions/` (or
+`public/scripts/extensions/third-party/`), reload, and check the
+**Keepcore Memory** drawer in the extensions panel. Full details in
+[`sillytavern-extension/README.md`](sillytavern-extension/README.md).
+
+Tested in a real SillyTavern 1.20.2 install with the built-in
+Seraphina character over 200 rounds of fictional chat: **19 of 20
+memory questions answered correctly (95%)**, including changed
+facts and the friend's-address case above. One honest miss: a
+fear-of-thunder fact came back as fear of the dark. A separate
+3,000-round simulated run checked recall at scale (recall latency
+grows with store size — about 0.3s per generation at ~6,000 stored
+messages, on top of normal generation time).
+
+玩 SillyTavern 的朋友应该懂：聊久了角色记错、串话、把朋友的事安到你头上，血压直接上来。
+仓库里附了免费的 **Keepcore Memory 酒馆扩展**（[`sillytavern-extension/`](sillytavern-extension/)）：
+聊天自动存、按角色隔离、生成前把相关记忆注入；新话压旧话（搬到深圳就不再答北京），
+朋友的住址不会串成你的住址，没明显匹配时就不注入、不硬凑。数据全在浏览器本地，不用服务器不用 API key。
+安装：把 `sillytavern-extension` 文件夹拷进酒馆的 `data/<你的用户名>/extensions/`
+（或 `public/scripts/extensions/third-party/`），刷新后在扩展面板找 **Keepcore Memory**。
+
+实测口径如实写：真 SillyTavern 1.20.2 + 自带角色 Seraphina，虚构剧情聊 200 轮，
+20 道记忆题答对 19 道（95%），改口类事实全生效。唯一半对：怕打雷答成了怕黑，不藏着。
+另外跑过 3000 轮模拟看大规模召回（存到约 6000 条时每轮生成前多等约 0.3 秒，这个短板也写明）。
+
 ## Development / 开发
 
 ```bash
