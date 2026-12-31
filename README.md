@@ -56,10 +56,10 @@ file-backed stores use WAL + busy timeout.
 
 ## Lite vs. Full / 精简版与完整版区别
 
-Lite is the free taste. The full edition, **Keepcore Memory 1.7.1**
-(1,193 tests), adds the trust layer this edition deliberately omits:
+Lite is the free taste. The full edition, **Keepcore Memory 1.7.3**
+(1,195 tests), adds the trust layer this edition deliberately omits:
 
-| Capability | Lite (free) | Full 1.7.1 |
+| Capability | Lite (free) | Full 1.7.3 |
 |---|---|---|
 | Layered storage + bilingual lexical recall | ✅ | ✅ |
 | Trust grading T0–T4 (low-trust claims can't enter trusted recall) | — | ✅ |
