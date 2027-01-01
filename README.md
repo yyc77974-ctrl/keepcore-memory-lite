@@ -1,6 +1,6 @@
 # Keepcore Memory Lite
 
-这是免费开源的 Lite 版。想要更全的？完整版 Keepcore Memory 1.7.6 —— 4.99 美元一次性买断（1.7.6：改口自动压旧、回滚复活旧值、导出保留隔离置顶、多角色同文不串），[点这里买](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
+这是免费开源的 Lite 版。想要更全的？完整版 Keepcore Memory 1.7.6 —— 4.99 美元一次性买断（1.7.6：改口自动压旧、回滚复活旧值、导出保留隔离置顶、多角色同文不串，1241 tests），[点这里买](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
 This is the free, open-source Lite edition. Want the full thing? Keepcore Memory 1.7.6 — USD 4.99 one-time purchase, [buy here](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
 
 **Free, open-source basic memory for long-running AI agents.**
