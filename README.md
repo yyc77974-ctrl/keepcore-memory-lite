@@ -1,7 +1,7 @@
 # Keepcore Memory Lite
 
-这是免费开源的 Lite 版。想要更全的？完整版 Keepcore Memory 1.7.3 —— 4.99 美元一次性买断，[点这里买](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
-This is the free, open-source Lite edition. Want the full thing? Keepcore Memory 1.7.3 — USD 4.99 one-time purchase, [buy here](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
+这是免费开源的 Lite 版。想要更全的？完整版 Keepcore Memory 1.7.5 —— 4.99 美元一次性买断，[点这里买](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
+This is the free, open-source Lite edition. Want the full thing? Keepcore Memory 1.7.5 — USD 4.99 one-time purchase, [buy here](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
 
 **Free, open-source basic memory for long-running AI agents.**
 Zero runtime dependencies · one SQLite file · offline by default ·
@@ -59,10 +59,10 @@ file-backed stores use WAL + busy timeout.
 
 ## Lite vs. Full / 精简版与完整版区别
 
-Lite is the free taste. The full edition, **Keepcore Memory 1.7.3**
-(1,195 tests), adds the trust layer this edition deliberately omits:
+Lite is the free taste. The full edition, **Keepcore Memory 1.7.5**
+(1,213 tests), adds the trust layer this edition deliberately omits:
 
-| Capability | Lite (free) | Full 1.7.3 |
+| Capability | Lite (free) | Full 1.7.5 |
 |---|---|---|
 | Layered storage + bilingual lexical recall | ✅ | ✅ |
 | Trust grading T0–T4 (low-trust claims can't enter trusted recall) | — | ✅ |
@@ -74,13 +74,14 @@ Lite is the free taste. The full edition, **Keepcore Memory 1.7.3**
 | Evidence gate: no-answer suppression (tries to return empty instead of forcing a hit) | basic gate, not guaranteed | ✅ |
 | Attribution filtering (other people's facts don't leak into your answer) | basic gate | ✅ full |
 | Polarity / recency handling ("I don't eat X now" beats the old "I eat X") | basic recency + update markers | ✅ full |
-| BM25 lexical scoring + indexed candidates (10k memories, ~131ms median recall on a small cloud VM) | — | ✅ |
+| BM25 lexical scoring + indexed candidates (10k memories, ~0.2s-level median recall) | — | ✅ |
 | Temporal recall (since/until windows, Chinese relative time) | — | ✅ |
 | Emotion tags | basic 8-category tags + recall by emotion | ✅ valence/arousal/intensity + emotion-aware recall |
 | Timeline | day-grouped list + Markdown export | ✅ visual timeline in live UI |
 | SM-2 retention, skill evidence gate, graph linking | — | ✅ |
 | Visual UI: memory timeline, relation graph, search provenance, trust/emotion/forgetting curves, 5s live refresh (local, read-only by default) | — | ✅ |
 | MCP server (15 tools), full CLI (18 commands), backup/restore | minimal CLI | ✅ |
+| SillyTavern edition: per-character/chat/branch hard isolation, swipe/edit/delete rollback, pinned canon, story time & turn numbers, one-click local bridge, optional LLM fact extraction (off by default; when on, turn text goes to your own configured API) | basic extension (per-character, browser-local) | ✅ |
 
 **Full edition: USD 4.99 one-time purchase.**
 完整版 4.99 美元，一次性买断。
