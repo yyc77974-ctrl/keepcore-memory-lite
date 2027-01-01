@@ -10,6 +10,31 @@ bilingual (English / Chinese) lexical recall · tries to return empty when nothi
 **给长期运行的 AI Agent 的免费开源基础记忆库。**
 零运行时依赖 · 单个 SQLite 文件 · 默认离线 · 中英双语词法召回 · 无明显匹配时尽量返回空（词法门控，非绝对保证）。
 
+## ▶ 30 秒跑通 / Run it in 30 seconds
+
+![Demo: python -m keepcore_lite demo — Chinese, English and mixed questions each recall the right memory](docs/demo.gif)
+
+No account, no API key, nothing to configure — Python 3.10+ is all you need:
+
+```bash
+git clone https://github.com/yyc77974-ctrl/keepcore-memory-lite
+cd keepcore-memory-lite
+python -m keepcore_lite demo
+```
+
+不用注册、不用 API key、不用配任何东西，有 Python 3.10+ 就行，克隆下来一条命令看 Demo。
+
+**What the demo shows / Demo 里看什么：** it writes three fictional
+memories into an in-memory store (nothing touches your disk), then asks
+in Chinese, English, and mixed Chinese-English — each question recalls
+the right memory. That's the whole idea in miniature: write memories
+down, ask later, get the right one back instead of a confident guess.
+Demo 用内存库写入三条虚构记忆（不落盘），再用中文、英文、中英混合各问一句，
+每句都召回对的那条——这就是这个库的全部想法：把记忆写下来，之后问，
+拿回对的那条，而不是一本正经地猜。
+
+Want it as a library? `pip install .` then `from keepcore_lite import LiteMemoryStore` — copy-paste example right below. / 想当库用：`pip install .` 后照下面代码抄即可。
+
 ## Quickstart / 快速开始
 
 ```python
@@ -78,7 +103,7 @@ Lite is the free taste. The full edition, **Keepcore Memory 1.7.7**
 | Evidence gate: no-answer suppression (tries to return empty instead of forcing a hit) | basic gate, not guaranteed | ✅ |
 | Attribution filtering (other people's facts don't leak into your answer) | basic gate | ✅ full |
 | Polarity / recency handling ("I don't eat X now" beats the old "I eat X") | basic recency + update markers | ✅ full |
-| BM25 lexical scoring + indexed candidates (10k memories, ~131ms median recall on a small cloud VM) | — | ✅ |
+| BM25 lexical scoring + indexed candidates (10k memories, ~0.2s-class median recall) | — | ✅ |
 | Temporal recall (since/until windows, Chinese relative time) | — | ✅ |
 | Emotion tags | basic 8-category tags + recall by emotion | ✅ valence/arousal/intensity + emotion-aware recall |
 | Timeline | day-grouped list + Markdown export | ✅ visual timeline in live UI |
