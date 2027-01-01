@@ -1,7 +1,7 @@
 # Keepcore Memory Lite
 
-这是免费开源的 Lite 版。想要更全的？完整版 Keepcore Memory 1.7.6 —— 4.99 美元一次性买断，[点这里买](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
-This is the free, open-source Lite edition. Want the full thing? Keepcore Memory 1.7.6 — USD 4.99 one-time purchase, [buy here](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
+这是免费开源的 Lite 版。想要更全的？完整版 Keepcore Memory 1.7.7 —— 4.99 美元一次性买断，[点这里买](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
+This is the free, open-source Lite edition. Want the full thing? Keepcore Memory 1.7.7 — USD 4.99 one-time purchase, [buy here](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
 
 **Free, open-source basic memory for long-running AI agents.**
 Zero runtime dependencies · one SQLite file · offline by default ·
@@ -63,10 +63,10 @@ file-backed stores use WAL + busy timeout.
 
 ## Lite vs. Full / 精简版与完整版区别
 
-Lite is the free taste. The full edition, **Keepcore Memory 1.7.6**
-(1,259 tests) goes further than this edition's basic trust layer:
+Lite is the free taste. The full edition, **Keepcore Memory 1.7.7**
+(1,280 tests) goes further than this edition's basic trust layer:
 
-| Capability | Lite (free) | Full 1.7.6 |
+| Capability | Lite (free) | Full 1.7.7 |
 |---|---|---|
 | Layered storage + bilingual lexical recall | ✅ | ✅ |
 | Trust grading (low-trust claims can't enter trusted recall) | basic 0–3 | ✅ T0–T4 |
