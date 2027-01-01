@@ -1,18 +1,18 @@
 # Keepcore Memory Lite
 
-这是免费开源的 Lite 版。想要更全的？完整版 Keepcore Memory 1.7.7 —— 4.99 美元一次性买断，[点这里买](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
-This is the free, open-source Lite edition. Want the full thing? Keepcore Memory 1.7.7 — USD 4.99 one-time purchase, [buy here](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
-
-**Free, open-source basic memory for long-running AI agents.**
+**Free, open-source basic memory for long-running AI agents — so they stop forgetting, mixing up speakers, and confidently misremembering.**
 Zero runtime dependencies · one SQLite file · offline by default ·
 bilingual (English / Chinese) lexical recall · tries to return empty when nothing clearly matches (lexical gate, not a guarantee).
 
-**给长期运行的 AI Agent 的免费开源基础记忆库。**
+**给长期运行的 AI Agent 的免费开源基础记忆库——别再失忆、串话、一本正经记错。**
 零运行时依赖 · 单个 SQLite 文件 · 默认离线 · 中英双语词法召回 · 无明显匹配时尽量返回空（词法门控，非绝对保证）。
 
-## ▶ 30 秒跑通 / Run it in 30 seconds
-
 ![Demo: python -m keepcore_lite demo — Chinese, English and mixed questions each recall the right memory](docs/demo.gif)
+
+> 🎭 **玩 SillyTavern？仓库里附了免费酒馆扩展**：角色不再失忆、不串朋友的事实，数据全在浏览器本地。真酒馆 200 轮实测 19/20。→ [3 步安装](#sillytavern-extension--酒馆扩展)
+> 🎭 **Play SillyTavern? A free extension is included** — your character stops forgetting and mixing up other people's facts, all stored locally in your browser. Tested over 200 real rounds: 19/20. → [3-step install](#sillytavern-extension--酒馆扩展)
+
+## ▶ 30 秒跑通 / Run it in 30 seconds
 
 No account, no API key, nothing to configure — Python 3.10+ is all you need:
 
@@ -33,7 +33,13 @@ Demo 用内存库写入三条虚构记忆（不落盘），再用中文、英文
 每句都召回对的那条——这就是这个库的全部想法：把记忆写下来，之后问，
 拿回对的那条，而不是一本正经地猜。
 
-Want it as a library? `pip install .` then `from keepcore_lite import LiteMemoryStore` — copy-paste example right below. / 想当库用：`pip install .` 后照下面代码抄即可。
+Want it as a library? One line, no clone needed / 想当库用，一行装好不用先克隆：
+
+```bash
+pip install git+https://github.com/yyc77974-ctrl/keepcore-memory-lite
+```
+
+then `from keepcore_lite import LiteMemoryStore` — copy-paste example right below. / 然后照下面代码抄即可。
 
 ## Quickstart / 快速开始
 
@@ -58,9 +64,49 @@ Mina lives in Wuhan and works as a designer.
 
 When nothing clearly matches it tries to return `[]` rather than force a hit — a lexical gate, not an absolute guarantee. / 无明显匹配时尽量返回空列表而非硬凑命中；这是词法门控，不是绝对保证。
 
-Install / 安装：`pip install .` (or run from source, no install needed). API reference & Lite→Full upgrade guide: `docs/API.md`; more examples in `examples/`.
+Install / 安装：`pip install git+https://github.com/yyc77974-ctrl/keepcore-memory-lite` (or clone and run from source, no install needed). API reference & Lite→Full upgrade guide: `docs/API.md`; more examples in `examples/`.
 CLI: `python -m keepcore_lite demo` · `add` / `recall` / `list` / `stats` / `delete` / `export` / `import` / `timeline` / `state` / `emotion`
 Requires Python 3.10+. No dependencies to install. / 需 Python 3.10+，无需安装任何依赖。
+
+## SillyTavern extension / 酒馆扩展
+
+Play SillyTavern and your character keeps forgetting — or worse,
+confidently misremembering? There's a free **Keepcore Memory
+extension for SillyTavern** in [`sillytavern-extension/`](sillytavern-extension/):
+chat is stored automatically, isolated per character, and relevant
+memories are injected before generation. Newer statements outrank
+older ones ("moved to Shenzhen" beats the old "live in Beijing"),
+another person's facts don't leak into first-person answers (your
+friend living in Guangzhou won't become *you* living in Guangzhou),
+and when nothing clearly matches, nothing is injected instead of
+forcing a hit. Everything stays in your browser's IndexedDB — no
+server, no API key.
+
+**Install in 3 steps / 3 步安装：**
+
+1. Download/clone this repo, copy the whole `sillytavern-extension/` folder into `data/<your-user-handle>/extensions/` (or `public/scripts/extensions/third-party/`). / 下载或克隆本仓库，把整个 `sillytavern-extension/` 文件夹拷进酒馆的 `data/<你的用户名>/extensions/`（或 `public/scripts/extensions/third-party/`）。
+2. Restart / reload SillyTavern. / 重启或刷新 SillyTavern。
+3. Open the extensions panel and check the **Keepcore Memory** drawer is enabled — then just chat. / 打开扩展面板，确认 **Keepcore Memory** 已启用，然后正常聊天即可。
+
+Full details in [`sillytavern-extension/README.md`](sillytavern-extension/README.md).
+
+Tested in a real SillyTavern 1.20.2 install with the built-in
+Seraphina character over 200 rounds of fictional chat: **19 of 20
+memory questions answered correctly (95%)**, including changed
+facts and the friend's-address case above. One honest miss: a
+fear-of-thunder fact came back as fear of the dark. A separate
+3,000-round simulated run checked recall at scale (recall latency
+grows with store size — about 0.3s per generation at ~6,000 stored
+messages, on top of normal generation time).
+
+玩 SillyTavern 的朋友应该懂：聊久了角色记错、串话、把朋友的事安到你头上，血压直接上来。
+仓库里附了免费的 **Keepcore Memory 酒馆扩展**（[`sillytavern-extension/`](sillytavern-extension/)）：
+聊天自动存、按角色隔离、生成前把相关记忆注入；新话压旧话（搬到深圳就不再答北京），
+朋友的住址不会串成你的住址，没明显匹配时就不注入、不硬凑。数据全在浏览器本地，不用服务器不用 API key。安装就上面 3 步：拷文件夹 → 刷新 → 扩展面板确认启用。
+
+实测口径如实写：真 SillyTavern 1.20.2 + 自带角色 Seraphina，虚构剧情聊 200 轮，
+20 道记忆题答对 19 道（95%），改口类事实全生效。唯一半对：怕打雷答成了怕黑，不藏着。
+另外跑过 3000 轮模拟看大规模召回（存到约 6000 条时每轮生成前多等约 0.3 秒，这个短板也写明）。
 
 ## What's included / 精简版包含
 
@@ -111,53 +157,13 @@ Lite is the free taste. The full edition, **Keepcore Memory 1.7.7**
 | Visual UI: memory timeline, relation graph, search provenance, trust/emotion/forgetting curves, 5s live refresh (local, read-only by default) | — | ✅ |
 | MCP server (15 tools), full CLI (18 commands), backup/restore | minimal CLI | ✅ |
 
-**Full edition: USD 4.99 one-time purchase.**
-完整版 4.99 美元，一次性买断。
 Full edition on public benchmarks (retrieval track, no LLM judge, default lexical): LongMemEval-S cleaned 500 questions recall_all@5 0.789 / @10 0.868, knowledge-update @5 0.931; MemoryAgentBench single-hop conflict resolution evidence-surfacing top5 0.99-1.00 (not the official reader score). With optional vector recall enabled (bge-m3, `min_similarity=0.60`), a self-built 500-memory stress test measured Hit@1 0.800 / Hit@3 0.960 — self-built set, not a public benchmark. / 完整版公开基准（检索轨、无 LLM 裁判、默认词法）：LongMemEval-S cleaned 500 题 recall_all@5 0.789 / @10 0.868、知识更新 @5 0.931；MemoryAgentBench 单跳冲突消解证据浮现 top5 0.99-1.00（非官方 reader 分数）。开启可选向量检索后（bge-m3，`min_similarity=0.60`），自建 500 条记忆压测 Hit@1 0.800 / Hit@3 0.960——自建口径，非公开基准。
-Purchase / 购买链接：https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD
+<sub>完整版 Keepcore Memory 1.7.7：USD 4.99 一次性买断 / Full edition USD 4.99 one-time purchase — [购买链接 / buy here](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD)</sub>
 
 One humble note: state tracking covers six slots (home city, employer, school, job title, relationship, pet) and is off by default; optional vector recall was measured on small
 embedding models (a floor, not a ceiling); macOS not yet verified on real
 hardware. / 谦虚一句：状态追踪六槽位默认关；向量为小模型实测（下限）；
 macOS 未实机验证。
-
-## SillyTavern extension / 酒馆扩展
-
-Play SillyTavern and your character keeps forgetting — or worse,
-confidently misremembering? There's a free **Keepcore Memory
-extension for SillyTavern** in [`sillytavern-extension/`](sillytavern-extension/):
-chat is stored automatically, isolated per character, and relevant
-memories are injected before generation. Newer statements outrank
-older ones ("moved to Shenzhen" beats the old "live in Beijing"),
-another person's facts don't leak into first-person answers (your
-friend living in Guangzhou won't become *you* living in Guangzhou),
-and when nothing clearly matches, nothing is injected instead of
-forcing a hit. Everything stays in your browser's IndexedDB — no
-server, no API key. Manual install: copy the `sillytavern-extension`
-folder into `data/<your-user-handle>/extensions/` (or
-`public/scripts/extensions/third-party/`), reload, and check the
-**Keepcore Memory** drawer in the extensions panel. Full details in
-[`sillytavern-extension/README.md`](sillytavern-extension/README.md).
-
-Tested in a real SillyTavern 1.20.2 install with the built-in
-Seraphina character over 200 rounds of fictional chat: **19 of 20
-memory questions answered correctly (95%)**, including changed
-facts and the friend's-address case above. One honest miss: a
-fear-of-thunder fact came back as fear of the dark. A separate
-3,000-round simulated run checked recall at scale (recall latency
-grows with store size — about 0.3s per generation at ~6,000 stored
-messages, on top of normal generation time).
-
-玩 SillyTavern 的朋友应该懂：聊久了角色记错、串话、把朋友的事安到你头上，血压直接上来。
-仓库里附了免费的 **Keepcore Memory 酒馆扩展**（[`sillytavern-extension/`](sillytavern-extension/)）：
-聊天自动存、按角色隔离、生成前把相关记忆注入；新话压旧话（搬到深圳就不再答北京），
-朋友的住址不会串成你的住址，没明显匹配时就不注入、不硬凑。数据全在浏览器本地，不用服务器不用 API key。
-安装：把 `sillytavern-extension` 文件夹拷进酒馆的 `data/<你的用户名>/extensions/`
-（或 `public/scripts/extensions/third-party/`），刷新后在扩展面板找 **Keepcore Memory**。
-
-实测口径如实写：真 SillyTavern 1.20.2 + 自带角色 Seraphina，虚构剧情聊 200 轮，
-20 道记忆题答对 19 道（95%），改口类事实全生效。唯一半对：怕打雷答成了怕黑，不藏着。
-另外跑过 3000 轮模拟看大规模召回（存到约 6000 条时每轮生成前多等约 0.3 秒，这个短板也写明）。
 
 ## Development / 开发
 
