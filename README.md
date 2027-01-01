@@ -1,6 +1,6 @@
 # Keepcore Memory Lite
 
-这是免费开源的 Lite 版。想要更全的？完整版 Keepcore Memory 1.7.6 —— 4.99 美元一次性买断（1.7.6：改口自动压旧、回滚复活旧值、导出保留隔离置顶、多角色同文不串，1259 tests），[点这里买](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
+这是免费开源的 Lite 版。想要更全的？完整版 Keepcore Memory 1.7.6 —— 4.99 美元一次性买断，[点这里买](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
 This is the free, open-source Lite edition. Want the full thing? Keepcore Memory 1.7.6 — USD 4.99 one-time purchase, [buy here](https://pancake.waffo.ai/store/keepcore-memory-j28ngask/product/PROD_1fIROTsponW8K65jVVIYYd?type=onetime&currency=USD) →
 
 **Free, open-source basic memory for long-running AI agents.**
@@ -45,7 +45,11 @@ Requires Python 3.10+. No dependencies to install. / 需 Python 3.10+，无需�
 - **Basic emotion tags** (8 categories, bilingual, negation-aware), auto-tagged on write, `recall_by_emotion()`
 - **Timeline**: memories grouped by day, exportable as a Markdown diary
 - **Basic state slots**: `current_state()` derives your current home city / employer from your own latest statements
+- **Correction superseding**: changing your address/employer/name retires the old value (kept as history, out of recall); explicit `supersede()` for anything else
+- **Basic provenance**: source / speaker / verbatim quote per memory
+- **Simple trust grading** (0-3): `recall(min_trust=...)`; low-trust claims can't supersede or enter trusted recall
 - 分层存储、中英双语词法召回、基础增删查、JSON 导入导出、极简命令行
+- 改口压旧（搬家/换工作/改名自动退休旧值、保留历史）、原话溯源（来源/说话人/原话）、信任分级简版（0-3 级）
 - 基础情绪标记（8 类、中英双语、否定处理）、按天分组的时间线与 Markdown 导出、基础状态槽位（当前住址/雇主只读派生）
 
 Lite recall scans all memories in memory to score them, which suits
@@ -60,28 +64,27 @@ file-backed stores use WAL + busy timeout.
 ## Lite vs. Full / 精简版与完整版区别
 
 Lite is the free taste. The full edition, **Keepcore Memory 1.7.6**
-(1,259 tests), adds the trust layer this edition deliberately omits:
+(1,259 tests) goes further than this edition's basic trust layer:
 
 | Capability | Lite (free) | Full 1.7.6 |
 |---|---|---|
 | Layered storage + bilingual lexical recall | ✅ | ✅ |
-| Trust grading T0–T4 (low-trust claims can't enter trusted recall) | — | ✅ |
-| Verbatim originals + speaker/source provenance | — | ✅ |
+| Trust grading (low-trust claims can't enter trusted recall) | basic 0–3 | ✅ T0–T4 |
+| Verbatim originals + speaker/source provenance | basic | ✅ full |
 | State tracking | basic: `current_state()` read-only home city / employer | ✅ six slots, auto-update with history & undo |
 | Thorough deletion (purges indexes & provenance, not just the row) | basic delete | ✅ |
-| Correction history (supersede, never silently overwrite) | — | ✅ |
+| Correction history (supersede, never silently overwrite) | basic: residence/employer/name auto + explicit `supersede()` | ✅ full |
 | Optional hybrid vector recall (RRF, bring your own model) | — | ✅ |
 | Evidence gate: no-answer suppression (tries to return empty instead of forcing a hit) | basic gate, not guaranteed | ✅ |
 | Attribution filtering (other people's facts don't leak into your answer) | basic gate | ✅ full |
 | Polarity / recency handling ("I don't eat X now" beats the old "I eat X") | basic recency + update markers | ✅ full |
-| BM25 lexical scoring + indexed candidates (10k memories, ~0.2s-level median recall) | — | ✅ |
+| BM25 lexical scoring + indexed candidates (10k memories, ~131ms median recall on a small cloud VM) | — | ✅ |
 | Temporal recall (since/until windows, Chinese relative time) | — | ✅ |
 | Emotion tags | basic 8-category tags + recall by emotion | ✅ valence/arousal/intensity + emotion-aware recall |
 | Timeline | day-grouped list + Markdown export | ✅ visual timeline in live UI |
 | SM-2 retention, skill evidence gate, graph linking | — | ✅ |
 | Visual UI: memory timeline, relation graph, search provenance, trust/emotion/forgetting curves, 5s live refresh (local, read-only by default) | — | ✅ |
 | MCP server (15 tools), full CLI (18 commands), backup/restore | minimal CLI | ✅ |
-| SillyTavern edition: per-character/chat/branch hard isolation, swipe/edit/delete rollback, pinned canon, story time & turn numbers, one-click local bridge, optional LLM fact extraction (off by default; when on, turn text goes to your own configured API) | basic extension (per-character, browser-local) | ✅ |
 
 **Full edition: USD 4.99 one-time purchase.**
 完整版 4.99 美元，一次性买断。

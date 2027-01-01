@@ -376,5 +376,173 @@ class EmotionTimelineStateTests(unittest.TestCase):
                 self.assertEqual(len(hits), 1)
 
 
+class TestTrustProvenanceSupersede130(unittest.TestCase):
+    """1.3.0: 改口压旧 / 原话溯源 / 信任分级简版."""
+
+    def test_move_supersedes_old_address(self):
+        with LiteMemoryStore(":memory:") as s:
+            old = s.add_memory("fact", "我住在听雨楼")
+            new = s.add_memory("fact", "我搬到了望月阁")
+            hits = s.recall("我住在哪里")
+            self.assertEqual([h["id"] for h in hits], [new])
+            self.assertEqual(s.get_memory(old)["superseded_by"], new)
+            self.assertEqual(s.stats()["total_memories"], 1)
+            self.assertEqual(s.stats()["superseded_memories"], 1)
+            # History is kept and reachable on request.
+            both = s.recall("我住在哪里", include_superseded=True)
+            self.assertEqual({h["id"] for h in both}, {old, new})
+            self.assertEqual(
+                [m["id"] for m in s.correction_history(old)], [old, new])
+
+    def test_moving_back_revives_old_value(self):
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("fact", "我住在上海浦东")
+            s.add_memory("fact", "我搬到了北京")
+            s.add_memory("fact", "我住在上海浦东")
+            hits = s.recall("我住在哪里")
+            self.assertIn("上海浦东", hits[0]["content"])
+            self.assertEqual(len(s.list_memories()), 1)
+
+    def test_other_people_and_pronouns_never_supersede_me(self):
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("fact", "我住在北京")
+            for extra in ("他搬到了上海", "她搬到了广州",
+                          "我朋友搬到深圳了", "我想以后搬到杭州",
+                          "听说房东搬到南京了"):
+                s.add_memory("fact", extra)
+            self.assertIn("北京", s.recall("我住在哪里")[0]["content"])
+            self.assertEqual(s.stats()["superseded_memories"], 0)
+
+    def test_named_person_and_english_slots(self):
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("fact", "小明住在武汉")
+            s.add_memory("fact", "小明搬到了长沙")
+            self.assertIn("长沙", s.recall("小明住在哪里")[0]["content"])
+            s.add_memory("fact", "I live in Wuhan")
+            s.add_memory("fact", "She moved to Beijing")
+            s.add_memory("fact", "I moved to Changsha")
+            self.assertIn("Changsha",
+                          s.recall("Where do I live?")[0]["content"])
+
+    def test_employer_slot_and_multi_valued_likes(self):
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("fact", "我现在在星辰科技工作")
+            s.add_memory("fact", "我入职了月亮公司")
+            self.assertEqual(s.current_state()["employer"], "月亮公司")
+            s.add_memory("preference", "我喜欢喝茶")
+            s.add_memory("preference", "我喜欢喝咖啡")
+            self.assertEqual(len(s.list_memories(layer="preference")), 2)
+
+    def test_low_trust_cannot_supersede_or_enter_trusted_recall(self):
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("fact", "我住在北京")
+            s.add_memory("fact", "我搬到了上海", trust=0,
+                         source="external-web")
+            self.assertEqual(s.stats()["superseded_memories"], 0)
+            self.assertIn("北京", s.recall("我住在哪里")[0]["content"])
+            trusted = s.recall("我住在哪里", min_trust=3)
+            self.assertEqual([h["content"] for h in trusted],
+                             ["我住在北京"])
+            with self.assertRaises(ValueError):
+                s.add_memory("fact", "x", trust=4)
+            with self.assertRaises(TypeError):
+                s.recall("x", min_trust="high")
+
+    def test_provenance_recorded_and_returned(self):
+        with LiteMemoryStore(":memory:") as s:
+            mid = s.add_memory(
+                "fact", "用户住在武汉", trust=2, source="chat-log",
+                speaker="user", quote="我现在住在武汉这边啦")
+            prov = s.provenance(mid)
+            self.assertEqual(prov["source"], "chat-log")
+            self.assertEqual(prov["speaker"], "user")
+            self.assertEqual(prov["quote"], "我现在住在武汉这边啦")
+            self.assertEqual(prov["trust"], 2)
+            hit = s.recall("用户住在哪里")[0]
+            self.assertEqual(hit["quote"], "我现在住在武汉这边啦")
+            # Quote defaults to the content itself.
+            mid2 = s.add_memory("fact", "猫叫麻薯")
+            self.assertEqual(s.provenance(mid2)["quote"], "猫叫麻薯")
+            self.assertIsNone(s.provenance("missing"))
+
+    def test_explicit_supersede_and_delete_revives(self):
+        with LiteMemoryStore(":memory:") as s:
+            old = s.add_memory("preference", "我最喜欢茉莉花茶")
+            new = s.supersede(old, "我最喜欢龙井茶")
+            self.assertEqual([h["id"] for h in s.recall("我最喜欢什么茶")],
+                             [new])
+            with self.assertRaises(ValueError):
+                s.supersede(old, "再改一次")
+            with self.assertRaises(ValueError):
+                s.supersede("missing", "x")
+            # Deleting the correction brings the old version back.
+            self.assertTrue(s.delete_memory(new))
+            self.assertIsNone(s.get_memory(old)["superseded_by"])
+            self.assertIn("茉莉", s.recall("我最喜欢什么茶")[0]["content"])
+
+    def test_export_import_keeps_history_and_caps_trust(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "out.json"
+            with LiteMemoryStore(":memory:") as s:
+                s.add_memory("fact", "我住在北京", speaker="user")
+                s.add_memory("fact", "我搬到了上海")
+                self.assertEqual(s.export_json(p), 2)
+            with LiteMemoryStore(":memory:") as s2:
+                self.assertEqual(s2.import_json(p), 2)
+                hits = s2.recall("我住在哪里")
+                self.assertEqual(len(hits), 1)
+                self.assertIn("上海", hits[0]["content"])
+                # Imported rows cannot claim user-level trust.
+                self.assertTrue(all(m["trust"] <= 1 for m in
+                                    s2.list_memories(
+                                        include_superseded=True)))
+                self.assertEqual(
+                    s2.list_memories(include_superseded=True)[-1]
+                    ["speaker"], "user")
+            with LiteMemoryStore(":memory:") as s3:
+                s3.import_json(p, preserve_trust=True)
+                self.assertTrue(all(m["trust"] == 3 for m in
+                                    s3.list_memories(
+                                        include_superseded=True)))
+
+    def test_import_rejects_dangling_or_cyclic_supersede(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "bad.json"
+            p.write_text(
+                '[{"id":"a","content":"我住在北京","superseded_by":"nope"}]',
+                encoding="utf-8")
+            with LiteMemoryStore(":memory:") as s:
+                with self.assertRaises(ValueError):
+                    s.import_json(p)
+                self.assertEqual(s.stats()["stored_memories"], 0)
+            p.write_text(
+                '[{"id":"a","content":"x y","superseded_by":"b"},'
+                '{"id":"b","content":"x z","superseded_by":"a"}]',
+                encoding="utf-8")
+            with LiteMemoryStore(":memory:") as s:
+                with self.assertRaises(ValueError):
+                    s.import_json(p)
+
+    def test_old_database_migrates(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as d:
+            db = Path(d) / "old.db"
+            conn = sqlite3.connect(db)
+            conn.execute(
+                "CREATE TABLE memories (id TEXT PRIMARY KEY, layer TEXT,"
+                " content TEXT, importance REAL, created_at TEXT)")
+            conn.execute(
+                "INSERT INTO memories VALUES ('a1','fact','我住在北京',"
+                "0.5,'2026-01-01T00:00:00+00:00')")
+            conn.commit()
+            conn.close()
+            with LiteMemoryStore(db) as s:
+                mem = s.get_memory("a1")
+                self.assertEqual(mem["trust"], 3)
+                self.assertEqual(mem["quote"], "我住在北京")
+                s.add_memory("fact", "我搬到了上海")
+                self.assertIn("上海", s.recall("我住在哪里")[0]["content"])
+
+
 if __name__ == "__main__":
     unittest.main()

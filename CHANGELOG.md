@@ -4,6 +4,23 @@ All notable changes to Keepcore Memory Lite are documented here.
 本文件记录精简版的重要变更。Format follows Keep a Changelog;
 versioning follows SemVer. 格式遵循 Keep a Changelog，版本遵循 SemVer。
 
+## [1.3.0] - 2027-01-01
+
+### Added / 新增
+- Correction superseding (改口压旧): a newer single-valued statement
+  (residence / employer / name, explicit subject only) retires the
+  older one — kept for history, excluded from recall; moving back
+  re-retires the current value. Pronoun subjects, other people's
+  facts, hypothetical/hearsay statements, and multi-valued likes
+  never auto-supersede. Explicit `supersede()` + `correction_history()`.
+- Basic provenance (原话溯源): `source` / `speaker` / verbatim
+  `quote` stored per memory, returned by recall/list, kept through
+  export/import; `provenance(id)` lookup.
+- Simple trust grading (信任分级简版): trust 0-3 (external /
+  imported-inferred / assistant / user), `recall(min_trust=...)`,
+  low-trust statements cannot supersede higher-trust ones, imported
+  trust capped at 1 unless `preserve_trust=True`. 42 tests.
+
 ## [1.2.1] - 2026-12-30
 
 ### Fixed / 修复

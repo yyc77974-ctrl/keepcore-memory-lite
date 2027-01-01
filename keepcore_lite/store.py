@@ -1,9 +1,13 @@
 """Basic layered memory store with bilingual lexical recall (Lite edition).
 
 Deliberately small: add / recall / list / delete / stats / export / import,
-plus basic emotion tags, a timeline export, and read-only derived state
-slots (home city / employer). No trust grading, no verbatim provenance,
-no automatic state tracking with undo, no vectors, no live UI.
+plus basic emotion tags, a timeline export, read-only derived state
+slots (home city / employer), simple trust grading (0-3), basic
+provenance (source / speaker / verbatim quote), and correction
+superseding for a few single-valued slots (residence / employer / name)
+plus an explicit ``supersede()``. The full edition adds finer trust
+levels, automatic state tracking with undo across more slots, vectors,
+and a live UI.
 """
 from __future__ import annotations
 
@@ -19,6 +23,16 @@ from pathlib import Path
 
 LAYERS = ("fact", "episode", "method", "preference")
 
+# Simple trust grading (Lite subset of the full edition's T0-T4):
+# 0 = external/unverified, 1 = imported or inferred,
+# 2 = assistant-stated, 3 = user/owner-stated (the default on add).
+# Recall can require a minimum trust, and a lower-trust statement
+# never supersedes a higher-trust one.
+TRUST_LEVELS = {0: "external", 1: "imported/inferred",
+                2: "assistant", 3: "user"}
+DEFAULT_TRUST = 3
+IMPORT_TRUST_CAP = 1
+
 # Small built-in synonym table so paraphrases still match (Lite subset).
 _SYNONYMS = {
     "喜欢": ["爱", "偏好", "prefer", "like", "love"],
@@ -28,10 +42,12 @@ _SYNONYMS = {
     "搬到": ["住在", "住"],
     "忌口": ["过敏"],
     "过敏": ["忌口"],
-    "工作": ["上班", "职业", "work", "job"],
+    "工作": ["上班", "职业", "入职", "work", "job"],
+    "入职": ["工作", "上班"],
     "名字": ["叫", "name", "called"],
     "prefer": ["like", "love", "喜欢"],
-    "live": ["lives", "home", "住"],
+    "live": ["lives", "home", "moved", "住"],
+    "moved": ["live", "lives", "home"],
     "work": ["job", "工作"],
 }
 _STOP = set("的了是我们在有和就都不人这一个上也到说要去你会着没有看好自己他她它吗呢吧啊我你") | set(
@@ -265,6 +281,113 @@ def _validate_limit(limit):
     return limit
 
 
+def _validate_trust(trust, name="trust"):
+    if isinstance(trust, bool) or not isinstance(trust, int):
+        raise TypeError(f"{name} must be an integer 0-3")
+    if trust not in TRUST_LEVELS:
+        raise ValueError(f"{name} must be one of {sorted(TRUST_LEVELS)}")
+    return trust
+
+
+def _validate_label(value, name, default=None):
+    if value is None:
+        return default
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name} must be a non-empty string")
+    return value.strip()
+
+
+# -- correction superseding (改口压旧, Lite subset) --------------------
+# Only a few clearly single-valued slots are auto-detected, and only
+# for an explicit subject: first person ("我"/"I") or a named person.
+# Pronoun subjects (他/她/he/she/they/we/you) are never auto-matched,
+# so one person's move can never retire another person's address.
+# Hypothetical / intended / hearsay / question statements never
+# supersede anything. Multi-valued facts (likes, allergies, ...) are
+# never auto-superseded. Anything else can use explicit supersede().
+_SLOT_GUARD = re.compile(
+    r"想|打算|计划|希望|如果|要是|假如|听说|据说|差点|险些|以后|将来|"
+    r"不打算|不想|不会|没搬|不住|吗[？?]?$|[？?]|"
+    r"\b(?:want|plan|planning|hope|if|maybe|heard|will move|"
+    r"going to move)\b", re.IGNORECASE)
+_TIME_PREFIX = re.compile(
+    r"^(?:上个月|上周|最近|刚|现在|目前|已经|last month|recently|now)"
+    r"[\s，,]*", re.IGNORECASE)
+_PRONOUN_SUBJECTS = {"他", "她", "它", "他们", "她们", "我们", "你们",
+                     "he", "she", "they", "we", "you", "it"}
+
+
+def _clean_slot_value(value: str) -> str:
+    value = value.strip().strip("了。.，,；;、 ")
+    value = re.split(r"\s+and\s+", value)[0].strip()
+    return value
+
+
+def _slot_of(content: str):
+    """Return (subject, slot, value) for a single-valued statement,
+    or None when it is not one we can identify conservatively."""
+    text = content.strip()
+    if _SLOT_GUARD.search(text):
+        return None
+    text = _TIME_PREFIX.sub("", text)
+    # Chinese: name
+    m = re.search(r"(?:我的名字叫|我叫)([^\s，。；、]{1,20})", text)
+    if m:
+        return ("self", "name", _clean_slot_value(m.group(1)))
+    m = re.search(r"([^\s，。；、]{2,8})的名字叫([^\s，。；、]{1,20})", text)
+    if m and m.group(1) not in _PRONOUN_SUBJECTS:
+        return (m.group(1), "name", _clean_slot_value(m.group(2)))
+    # Chinese: residence / employer with an explicit subject. The
+    # subject is whatever directly precedes the verb phrase; "我朋友"
+    # stays distinct from "我", so their facts never retire mine.
+    m = re.search(
+        r"([^\s，。；、]{1,8}?)(?:现在|目前|已经)?"
+        r"(?:住在|搬到|搬去|搬家到|居住在)([^\s，。；、]{2,16})", text)
+    if m:
+        subj = _TIME_PREFIX.sub("", m.group(1))
+        if subj in _PRONOUN_SUBJECTS:
+            return None
+        return ("self" if subj == "我" else subj, "residence",
+                _clean_slot_value(m.group(2)))
+    m = re.search(
+        r"([^\s，。；、]{1,8}?)(?:现在|目前|已经)?在"
+        r"([^\s，。；、]{2,20}?)(?:工作|上班|任职)", text)
+    if m:
+        subj = _TIME_PREFIX.sub("", m.group(1))
+        if subj in _PRONOUN_SUBJECTS:
+            return None
+        return ("self" if subj == "我" else subj, "employer",
+                _clean_slot_value(m.group(2)))
+    m = re.search(
+        r"([^\s，。；、]{1,8}?)(?:现在|目前|已经)?"
+        r"(?:入职了?|加入了?)([^\s，。；、]{2,20})", text)
+    if m:
+        subj = _TIME_PREFIX.sub("", m.group(1))
+        if subj in _PRONOUN_SUBJECTS:
+            return None
+        return ("self" if subj == "我" else subj, "employer",
+                _clean_slot_value(m.group(2)))
+    # English: explicit "I" or a capitalised name only.
+    m = re.search(r"\bMy name is ([A-Za-z][A-Za-z ]{0,30})", text)
+    if m:
+        return ("self", "name", _clean_slot_value(m.group(1)))
+    m = re.search(r"\bI (?:live in|moved to) ([A-Z][A-Za-z ]{1,30})", text)
+    if m:
+        return ("self", "residence", _clean_slot_value(m.group(1)))
+    m = re.search(r"\b([A-Z][a-z]+) (?:lives in|moved to) "
+                  r"([A-Z][A-Za-z ]{1,30})", text)
+    if m and m.group(1).lower() not in _PRONOUN_SUBJECTS:
+        return (m.group(1), "residence", _clean_slot_value(m.group(2)))
+    m = re.search(r"\bI (?:work at|joined) ([A-Z][A-Za-z0-9 &]{1,30})", text)
+    if m:
+        return ("self", "employer", _clean_slot_value(m.group(1)))
+    m = re.search(r"\b([A-Z][a-z]+) (?:works at|joined) "
+                  r"([A-Z][A-Za-z0-9 &]{1,30})", text)
+    if m and m.group(1).lower() not in _PRONOUN_SUBJECTS:
+        return (m.group(1), "employer", _clean_slot_value(m.group(2)))
+    return None
+
+
 class LiteMemoryStore:
     """One SQLite file. `path=':memory:'` for ephemeral use.
 
@@ -292,11 +415,14 @@ class LiteMemoryStore:
             "CREATE TABLE IF NOT EXISTS memories ("
             " id TEXT PRIMARY KEY, layer TEXT NOT NULL, content TEXT NOT NULL,"
             " importance REAL NOT NULL DEFAULT 0.5, created_at TEXT NOT NULL,"
-            " emotions TEXT NOT NULL DEFAULT '[]')")
-        # Migrate pre-1.2.0 databases: add the emotions column and
-        # backfill tags for existing rows.
+            " emotions TEXT NOT NULL DEFAULT '[]',"
+            " trust INTEGER NOT NULL DEFAULT 3,"
+            " source TEXT NOT NULL DEFAULT 'user', speaker TEXT,"
+            " quote TEXT, superseded_by TEXT)")
         cols = {r[1] for r in self._conn.execute(
             "PRAGMA table_info(memories)").fetchall()}
+        # Migrate pre-1.2.0 databases: add the emotions column and
+        # backfill tags for existing rows.
         if "emotions" not in cols:
             self._conn.execute(
                 "ALTER TABLE memories ADD COLUMN emotions"
@@ -306,6 +432,19 @@ class LiteMemoryStore:
                 self._conn.execute(
                     "UPDATE memories SET emotions=? WHERE id=?",
                     (json.dumps(tag_emotion(row["content"])), row["id"]))
+        # Migrate pre-1.3.0 databases: trust / provenance / supersede
+        # columns. Existing rows were owner-stated, so trust=3,
+        # source='user', and the stored content is its own quote.
+        for col, ddl in (
+                ("trust", "INTEGER NOT NULL DEFAULT 3"),
+                ("source", "TEXT NOT NULL DEFAULT 'user'"),
+                ("speaker", "TEXT"), ("quote", "TEXT"),
+                ("superseded_by", "TEXT")):
+            if col not in cols:
+                self._conn.execute(
+                    f"ALTER TABLE memories ADD COLUMN {col} {ddl}")
+        self._conn.execute(
+            "UPDATE memories SET quote=content WHERE quote IS NULL")
         self._conn.commit()
 
     def __enter__(self):
@@ -324,29 +463,152 @@ class LiteMemoryStore:
         if self._closed:
             raise ValueError("store is closed")
 
+    @staticmethod
+    def _row_dict(row) -> dict:
+        d = dict(row)
+        d.pop("_seq", None)
+        d["emotions"] = json.loads(d["emotions"])
+        return d
+
     # -- write ---------------------------------------------------------
-    def add_memory(self, layer: str, content: str, importance: float = 0.5) -> str:
+    def add_memory(self, layer: str, content: str, importance: float = 0.5,
+                   trust: int = DEFAULT_TRUST, source: str = "user",
+                   speaker: str | None = None,
+                   quote: str | None = None) -> str:
+        """Add a memory. ``trust`` is 0-3 (see TRUST_LEVELS);
+        ``source``/``speaker``/``quote`` record provenance — quote is
+        the verbatim original wording and defaults to ``content``.
+
+        If the new statement is a single-valued slot (residence /
+        employer / name) for an explicit subject, older active
+        statements of the same slot with a different value and no
+        higher trust are superseded: kept for history, excluded from
+        recall. Re-stating a retired old value supersedes the current
+        one in turn, so moving back works.
+        """
         layer = _validate_layer(layer)
         content = _validate_content(content)
         importance = _validate_importance(importance)
+        trust = _validate_trust(trust)
+        source = _validate_label(source, "source", "user")
+        speaker = _validate_label(speaker, "speaker")
+        quote = _validate_label(quote, "quote", content)
         mid = uuid.uuid4().hex[:16]
         with self._lock:
             self._check_open()
             with self._conn:  # transaction: commit or roll back as a unit
                 self._conn.execute(
-                    "INSERT INTO memories VALUES (?,?,?,?,?,?)",
+                    "INSERT INTO memories (id, layer, content, importance,"
+                    " created_at, emotions, trust, source, speaker, quote,"
+                    " superseded_by) VALUES (?,?,?,?,?,?,?,?,?,?,NULL)",
                     (mid, layer, content, importance,
                      datetime.now(timezone.utc).isoformat(),
-                     json.dumps(tag_emotion(content))))
+                     json.dumps(tag_emotion(content)), trust, source,
+                     speaker, quote))
+                self._auto_supersede(mid, layer, content, trust)
         return mid
+
+    def _auto_supersede(self, new_id, layer, content, trust):
+        if layer not in ("fact", "preference"):
+            return
+        slot = _slot_of(content)
+        if slot is None:
+            return
+        subject, name, value = slot
+        rows = self._conn.execute(
+            "SELECT id, content FROM memories WHERE id<>?"
+            " AND superseded_by IS NULL AND trust<=?"
+            " AND layer IN ('fact','preference')",
+            (new_id, trust)).fetchall()
+        for row in rows:
+            old = _slot_of(row["content"])
+            if old and old[0] == subject and old[1] == name \
+                    and old[2] != value:
+                self._conn.execute(
+                    "UPDATE memories SET superseded_by=? WHERE id=?",
+                    (new_id, row["id"]))
 
     def add(self, content: str, layer: str = "fact", **kw) -> str:
         return self.add_memory(layer, content, **kw)
 
+    def supersede(self, memory_id: str, content: str,
+                  layer: str | None = None, **kw) -> str:
+        """Explicit correction: store ``content`` as a new memory and
+        retire ``memory_id`` (kept for history, out of recall).
+        Returns the new memory id."""
+        if not isinstance(memory_id, str) or not memory_id.strip():
+            raise ValueError("memory_id must be a non-empty string")
+        with self._lock:
+            self._check_open()
+            row = self._conn.execute(
+                "SELECT layer, superseded_by FROM memories WHERE id=?",
+                (memory_id,)).fetchone()
+            if row is None:
+                raise ValueError(f"unknown memory id: {memory_id}")
+            if row["superseded_by"] is not None:
+                raise ValueError("memory is already superseded")
+            new_id = self.add_memory(layer or row["layer"], content, **kw)
+            with self._conn:
+                self._conn.execute(
+                    "UPDATE memories SET superseded_by=? WHERE id=?",
+                    (new_id, memory_id))
+            return new_id
+
+    def get_memory(self, memory_id: str) -> dict | None:
+        with self._lock:
+            self._check_open()
+            row = self._conn.execute(
+                "SELECT * FROM memories WHERE id=?",
+                (memory_id,)).fetchone()
+        return self._row_dict(row) if row else None
+
+    def provenance(self, memory_id: str) -> dict | None:
+        """Where a memory came from: source, speaker, verbatim quote,
+        trust, timestamp, and what superseded it (if anything)."""
+        mem = self.get_memory(memory_id)
+        if mem is None:
+            return None
+        return {k: mem[k] for k in
+                ("id", "source", "speaker", "quote", "trust",
+                 "created_at", "superseded_by")}
+
+    def correction_history(self, memory_id: str) -> list[dict]:
+        """The full correction chain containing ``memory_id``, oldest
+        first: every retired version and the current one."""
+        with self._lock:
+            self._check_open()
+            rows = {r["id"]: r for r in self._conn.execute(
+                "SELECT * FROM memories").fetchall()}
+        if memory_id not in rows:
+            raise ValueError(f"unknown memory id: {memory_id}")
+        chain = [memory_id]
+        seen = {memory_id}
+        # Walk back to the oldest version.
+        while True:
+            prev = [r["id"] for r in rows.values()
+                    if r["superseded_by"] == chain[0]
+                    and r["id"] not in seen]
+            if not prev:
+                break
+            chain.insert(0, prev[0])
+            seen.add(prev[0])
+        # Walk forward to the current version.
+        while rows[chain[-1]]["superseded_by"] in rows \
+                and rows[chain[-1]]["superseded_by"] not in seen:
+            nxt = rows[chain[-1]]["superseded_by"]
+            chain.append(nxt)
+            seen.add(nxt)
+        return [self._row_dict(rows[i]) for i in chain]
+
     # -- read ----------------------------------------------------------
-    def recall(self, query: str, limit: int = 5) -> list[dict]:
+    def recall(self, query: str, limit: int = 5, min_trust: int = 0,
+               include_superseded: bool = False) -> list[dict]:
         """Lexical recall. Tries to return [] when nothing clearly
         matches (a lexical gate, not an absolute guarantee).
+
+        Superseded (corrected-away) memories are excluded unless
+        ``include_superseded``; ``min_trust`` (0-3) keeps low-trust
+        claims out. Hits carry trust and provenance fields.
 
         Lite scans all memories in memory to score them; that is fine
         for small local stores (hundreds to a few thousand entries).
@@ -355,14 +617,17 @@ class LiteMemoryStore:
         if not isinstance(query, str):
             raise TypeError("query must be a string")
         limit = _validate_limit(limit)
+        min_trust = _validate_trust(min_trust, "min_trust")
         q = _expand(_tokens(query))
         if not q:
             return []
         with self._lock:
             self._check_open()
             rows = self._conn.execute(
-                "SELECT rowid AS _seq, * FROM memories "
-                "ORDER BY created_at, rowid").fetchall()
+                "SELECT rowid AS _seq, * FROM memories WHERE trust>=?"
+                + ("" if include_superseded
+                   else " AND superseded_by IS NULL")
+                + " ORDER BY created_at, rowid", (min_trust,)).fetchall()
         docs = [(r, Counter(_tokens(r["content"]))) for r in rows]
         df = Counter()
         for _, d in docs:
@@ -400,35 +665,39 @@ class LiteMemoryStore:
             # same topic; update markers ("搬到/现在/不再") boost more.
             recency = idx / max(len(docs) - 1, 1) if len(docs) > 1 else 1.0
             factor = (0.7 + 0.6 * row["importance"]) * (0.8 + 0.45 * recency)
+            factor *= 0.55 + 0.25 * row["trust"]
             if any(m in row["content"] for m in _UPDATE_MARKERS):
                 factor *= 1.35
             scored.append((score * factor, row))
         scored.sort(key=lambda x: (-x[0], -x[1]["_seq"]))
-        return [{"id": r["id"], "layer": r["layer"], "content": r["content"],
-                 "importance": r["importance"], "score": round(s, 3),
-                 "emotions": json.loads(r["emotions"]),
-                 "created_at": r["created_at"]} for s, r in scored[:limit]]
+        out = []
+        for s, r in scored[:limit]:
+            d = self._row_dict(r)
+            d["score"] = round(s, 3)
+            out.append(d)
+        return out
 
-    def list_memories(self, layer: str | None = None, limit: int = 100) -> list[dict]:
+    def list_memories(self, layer: str | None = None, limit: int = 100,
+                      min_trust: int = 0,
+                      include_superseded: bool = False) -> list[dict]:
         if layer is not None:
             layer = _validate_layer(layer)
         limit = _validate_limit(limit)
+        min_trust = _validate_trust(min_trust, "min_trust")
+        where = "trust>=?"
+        params: list = [min_trust]
+        if not include_superseded:
+            where += " AND superseded_by IS NULL"
+        if layer:
+            where += " AND layer=?"
+            params.append(layer)
         with self._lock:
             self._check_open()
-            if layer:
-                rows = self._conn.execute(
-                    "SELECT * FROM memories WHERE layer=? ORDER BY created_at DESC LIMIT ?",
-                    (layer, limit)).fetchall()
-            else:
-                rows = self._conn.execute(
-                    "SELECT * FROM memories ORDER BY created_at DESC LIMIT ?",
-                    (limit,)).fetchall()
-        out = []
-        for r in rows:
-            d = dict(r)
-            d["emotions"] = json.loads(d["emotions"])
-            out.append(d)
-        return out
+            rows = self._conn.execute(
+                f"SELECT * FROM memories WHERE {where}"
+                " ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                (*params, limit)).fetchall()
+        return [self._row_dict(r) for r in rows]
 
     def recall_by_emotion(self, emotion: str, limit: int = 20) -> list[dict]:
         """Newest memories carrying a basic emotion tag."""
@@ -438,14 +707,14 @@ class LiteMemoryStore:
         with self._lock:
             self._check_open()
             rows = self._conn.execute(
-                "SELECT * FROM memories ORDER BY created_at DESC, rowid DESC"
+                "SELECT * FROM memories WHERE superseded_by IS NULL"
+                " ORDER BY created_at DESC, rowid DESC"
             ).fetchall()
         out = []
         for r in rows:
             tags = json.loads(r["emotions"])
             if emotion in tags:
-                d = dict(r)
-                d["emotions"] = tags
+                d = self._row_dict(r)
                 out.append(d)
                 if len(out) >= limit:
                     break
@@ -465,7 +734,8 @@ class LiteMemoryStore:
         with self._lock:
             self._check_open()
             rows = self._conn.execute(
-                "SELECT * FROM memories ORDER BY created_at DESC, rowid DESC"
+                "SELECT * FROM memories WHERE superseded_by IS NULL"
+                " ORDER BY created_at DESC, rowid DESC"
             ).fetchall()
         groups: dict[str, list[dict]] = {}
         count = 0
@@ -475,9 +745,7 @@ class LiteMemoryStore:
                 continue
             if until and day > until[:10]:
                 continue
-            d = dict(r)
-            d["emotions"] = json.loads(d["emotions"])
-            groups.setdefault(day, []).append(d)
+            groups.setdefault(day, []).append(self._row_dict(r))
             count += 1
             if count >= limit:
                 break
@@ -517,6 +785,7 @@ class LiteMemoryStore:
             self._check_open()
             rows = self._conn.execute(
                 "SELECT content FROM memories"
+                " WHERE superseded_by IS NULL AND trust>=2"
                 " ORDER BY created_at, rowid").fetchall()
         state: dict[str, str | None] = {"home_city": None,
                                         "employer": None}
@@ -561,15 +830,27 @@ class LiteMemoryStore:
         with self._lock:
             self._check_open()
             rows = self._conn.execute(
-                "SELECT layer, COUNT(*) c FROM memories GROUP BY layer").fetchall()
+                "SELECT layer, COUNT(*) c FROM memories"
+                " WHERE superseded_by IS NULL GROUP BY layer").fetchall()
             emotion_rows = self._conn.execute(
-                "SELECT emotions FROM memories").fetchall()
+                "SELECT emotions FROM memories"
+                " WHERE superseded_by IS NULL").fetchall()
+            trust_rows = self._conn.execute(
+                "SELECT trust, COUNT(*) c FROM memories"
+                " WHERE superseded_by IS NULL GROUP BY trust").fetchall()
+            superseded = self._conn.execute(
+                "SELECT COUNT(*) FROM memories"
+                " WHERE superseded_by IS NOT NULL").fetchone()[0]
         layers = {r["layer"]: r["c"] for r in rows}
         emotions = Counter()
         for r in emotion_rows:
             emotions.update(json.loads(r["emotions"]))
-        return {"total_memories": sum(layers.values()), "layers": layers,
-                "emotions": dict(emotions)}
+        active = sum(layers.values())
+        return {"total_memories": active, "layers": layers,
+                "emotions": dict(emotions),
+                "trust": {r["trust"]: r["c"] for r in trust_rows},
+                "superseded_memories": superseded,
+                "stored_memories": active + superseded}
 
     # -- delete / portability ------------------------------------------
     def delete_memory(self, memory_id: str) -> bool:
@@ -580,6 +861,11 @@ class LiteMemoryStore:
         with self._lock:
             self._check_open()
             with self._conn:
+                # Deleting the correcting memory revives what it
+                # superseded, instead of leaving a dangling pointer.
+                self._conn.execute(
+                    "UPDATE memories SET superseded_by=NULL"
+                    " WHERE superseded_by=?", (memory_id,))
                 cur = self._conn.execute(
                     "DELETE FROM memories WHERE id=?", (memory_id,))
             deleted = cur.rowcount > 0
@@ -595,27 +881,30 @@ class LiteMemoryStore:
         with self._lock:
             self._check_open()
             rows = []
+            # Export includes superseded rows so correction history
+            # and provenance survive a round-trip.
             for r in self._conn.execute(
-                    "SELECT id, layer, content, importance, created_at,"
-                    " emotions FROM memories"
+                    "SELECT * FROM memories"
                     " ORDER BY created_at, rowid").fetchall():
-                d = dict(r)
-                d["emotions"] = json.loads(d["emotions"])
-                rows.append(d)
+                rows.append(self._row_dict(r))
         Path(path).write_text(json.dumps(rows, ensure_ascii=False, indent=2),
                               encoding="utf-8")
         return len(rows)
 
-    def import_json(self, path: str | Path) -> int:
+    def import_json(self, path: str | Path,
+                    preserve_trust: bool = False) -> int:
         """Import rows previously written by export_json(), atomically.
 
         The file must be a JSON list of objects with a required
         "content" field and optional "layer" / "importance" / "id" /
-        "created_at". Exported id and created_at are preserved (and
-        file order is kept), so a round-trip does not lose identity,
-        timestamps, or old/new ordering. Every row is validated
-        before anything is written; if any row is invalid or an id
-        duplicates an existing/file row, nothing is imported.
+        "created_at" / "trust" / "source" / "speaker" / "quote" /
+        "superseded_by". Exported id, created_at, provenance and
+        correction history are preserved (and file order is kept).
+        Imported trust is capped at 1 by default — a file cannot
+        claim user-level trust — unless ``preserve_trust`` is set for
+        your own export. Every row is validated before anything is
+        written; if any row is invalid or an id duplicates an
+        existing/file row, nothing is imported.
         """
         if not isinstance(path, (str, Path)) or not str(path):
             raise TypeError("path must be a non-empty string or Path")
@@ -650,12 +939,29 @@ class LiteMemoryStore:
                 raise ValueError(
                     f"imported 'emotions' must be a list drawn from "
                     f"{tuple(EMOTIONS)}")
+            trust = _validate_trust(r.get("trust", IMPORT_TRUST_CAP))
+            if not preserve_trust:
+                trust = min(trust, IMPORT_TRUST_CAP)
+            superseded_by = r.get("superseded_by")
+            if superseded_by is not None and (
+                    not isinstance(superseded_by, str)
+                    or not superseded_by.strip()
+                    or superseded_by == mid):
+                raise ValueError(
+                    "imported 'superseded_by' must be another memory id")
             prepared.append((mid,
                              _validate_layer(r.get("layer", "fact")),
                              content,
                              _validate_importance(r.get("importance", 0.5)),
                              created,
-                             json.dumps(emotions)))
+                             json.dumps(emotions),
+                             trust,
+                             _validate_label(r.get("source"), "source",
+                                             "import"),
+                             _validate_label(r.get("speaker"), "speaker"),
+                             _validate_label(r.get("quote"), "quote",
+                                             content),
+                             superseded_by))
         with self._lock:
             self._check_open()
             existing = {r[0] for r in self._conn.execute(
@@ -663,9 +969,26 @@ class LiteMemoryStore:
             dup = seen_ids & existing
             if dup:
                 raise ValueError(f"id already exists, nothing imported: {sorted(dup)}")
+            known = seen_ids | existing
+            for row in prepared:
+                if row[-1] is not None and row[-1] not in known:
+                    raise ValueError(
+                        f"superseded_by references unknown id: {row[-1]}")
+            # Reject correction cycles inside the file.
+            links = {row[0]: row[-1] for row in prepared if row[-1]}
+            for start in links:
+                seen, cur = set(), start
+                while cur in links:
+                    if cur in seen:
+                        raise ValueError("superseded_by cycle in import file")
+                    seen.add(cur)
+                    cur = links[cur]
             with self._conn:  # all rows or none, in file order
                 self._conn.executemany(
-                    "INSERT INTO memories VALUES (?,?,?,?,?,?)", prepared)
+                    "INSERT INTO memories (id, layer, content, importance,"
+                    " created_at, emotions, trust, source, speaker, quote,"
+                    " superseded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    prepared)
         return len(prepared)
 
 

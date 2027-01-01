@@ -15,13 +15,25 @@ def main(argv=None):
     sub.add_parser("demo")
     a = sub.add_parser("add"); a.add_argument("content")
     a.add_argument("--layer", default="fact")
+    a.add_argument("--trust", type=int, default=3)
+    a.add_argument("--source", default="user")
+    a.add_argument("--speaker", default=None)
+    a.add_argument("--quote", default=None)
     r = sub.add_parser("recall"); r.add_argument("query")
     r.add_argument("--limit", type=int, default=5)
+    r.add_argument("--min-trust", type=int, default=0)
+    r.add_argument("--include-superseded", action="store_true")
     lst = sub.add_parser("list"); lst.add_argument("--layer", default=None)
+    lst.add_argument("--min-trust", type=int, default=0)
+    lst.add_argument("--include-superseded", action="store_true")
+    sup = sub.add_parser("supersede"); sup.add_argument("memory_id")
+    sup.add_argument("content")
+    hist = sub.add_parser("history"); hist.add_argument("memory_id")
     sub.add_parser("stats")
     d = sub.add_parser("delete"); d.add_argument("memory_id")
     e = sub.add_parser("export"); e.add_argument("path")
     i = sub.add_parser("import"); i.add_argument("path")
+    i.add_argument("--preserve-trust", action="store_true")
     t = sub.add_parser("timeline"); t.add_argument("--export", default=None)
     sub.add_parser("state")
     em = sub.add_parser("emotion"); em.add_argument("emotion")
@@ -39,13 +51,28 @@ def main(argv=None):
 
     with LiteMemoryStore(args.db) as s:
         if args.cmd == "add":
-            print(s.add_memory(args.layer, args.content))
+            print(s.add_memory(args.layer, args.content, trust=args.trust,
+                               source=args.source, speaker=args.speaker,
+                               quote=args.quote))
         elif args.cmd == "recall":
-            for h in s.recall(args.query, limit=args.limit):
-                print(f"[{h['layer']}] {h['score']:.3f} {h['content']}")
+            for h in s.recall(args.query, limit=args.limit,
+                              min_trust=args.min_trust,
+                              include_superseded=args.include_superseded):
+                print(f"[{h['layer']}] trust={h['trust']} "
+                      f"{h['score']:.3f} {h['content']}")
         elif args.cmd == "list":
-            for m in s.list_memories(layer=args.layer):
-                print(f"{m['id']} [{m['layer']}] {m['content']}")
+            for m in s.list_memories(
+                    layer=args.layer, min_trust=args.min_trust,
+                    include_superseded=args.include_superseded):
+                print(f"{m['id']} [{m['layer']}] trust={m['trust']} "
+                      f"{m['content']}")
+        elif args.cmd == "supersede":
+            print(s.supersede(args.memory_id, args.content))
+        elif args.cmd == "history":
+            for m in s.correction_history(args.memory_id):
+                mark = " (superseded)" if m["superseded_by"] else ""
+                print(f"{m['id']} [{m['layer']}]{mark} {m['content']}"
+                      f"  quote: {m['quote']}")
         elif args.cmd == "stats":
             print(s.stats())
         elif args.cmd == "delete":
@@ -53,7 +80,7 @@ def main(argv=None):
         elif args.cmd == "export":
             print(f"exported {s.export_json(args.path)} memories to {args.path}")
         elif args.cmd == "import":
-            print(f"imported {s.import_json(args.path)} memories from {args.path}")
+            print(f"imported {s.import_json(args.path, preserve_trust=args.preserve_trust)} memories from {args.path}")
         elif args.cmd == "timeline":
             if args.export:
                 print(f"exported {s.export_timeline_markdown(args.export)} "
