@@ -1,16 +1,18 @@
 # Keepcore Memory Lite
 
-**Free, open-source basic memory for long-running AI agents — so they stop forgetting, mixing up speakers, and confidently misremembering.**
-Zero runtime dependencies · one SQLite file · offline by default ·
-bilingual (English / Chinese) lexical recall · tries to return empty when nothing clearly matches (lexical gate, not a guarantee).
+**Corrections retire old facts. Every memory keeps its source. Nobody gets mixed up.**
+Free, open-source memory for long-running AI agents: correction-supersede,
+speaker provenance, no cross-person leaks, empty instead of guessing.
+Zero runtime dependencies · one SQLite file · offline by default · bilingual lexical recall.
 
-**给长期运行的 AI Agent 的免费开源基础记忆库——别再失忆、串话、一本正经记错。**
-零运行时依赖 · 单个 SQLite 文件 · 默认离线 · 中英双语词法召回 · 无明显匹配时尽量返回空（词法门控，非绝对保证）。
+**会改口、说得清出处、不串人 —— 给长期运行 AI Agent 的免费开源记忆库。**
+改口后旧值退休、原话/说话人溯源、不把别人的事实串成你的、没匹配不硬凑。
+零运行时依赖 · 单个 SQLite 文件 · 默认离线 · 中英双语词法召回。
 
 ![Demo: python -m keepcore_lite demo — Chinese, English and mixed questions each recall the right memory](docs/demo.gif)
 
-> 🎭 **玩 SillyTavern？仓库里附了免费酒馆扩展**：角色不再失忆、不串朋友的事实，数据全在浏览器本地。真酒馆 200 轮实测 19/20。→ [3 步安装](#sillytavern-extension--酒馆扩展)
-> 🎭 **Play SillyTavern? A free extension is included** — your character stops forgetting and mixing up other people's facts, all stored locally in your browser. Tested over 200 real rounds: 19/20. → [3-step install](#sillytavern-extension--酒馆扩展)
+> 🎭 **玩 SillyTavern？有免费酒馆扩展**：会改口、说得清出处、不串人，数据全在浏览器本地。v1.8.1 真酒馆 200 轮量级压测 17/20，题目公开可复跑。→ [3 步安装](#sillytavern-extension--酒馆扩展)
+> 🎭 **Play SillyTavern? Free extension available** — corrections retire, provenance kept, no cross-person leaks, all local. v1.8.1 scored 17/20 on a public 200-round pressure test. → [3-step install](#sillytavern-extension--酒馆扩展)
 
 ## ▶ 30 秒跑通 / Run it in 30 seconds
 
