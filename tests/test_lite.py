@@ -543,6 +543,57 @@ class TestTrustProvenanceSupersede130(unittest.TestCase):
                 s.add_memory("fact", "我搬到了上海")
                 self.assertIn("上海", s.recall("我住在哪里")[0]["content"])
 
+    # -- 1.3.1: natural time phrasing must still supersede --------------
+
+    def test_time_adverb_between_self_and_verb_supersedes(self):
+        for phrase in ("我上周搬到北京", "我上个月搬到北京",
+                       "我最近搬到北京", "我刚刚搬到北京",
+                       "我去年搬到北京", "上周我搬到北京",
+                       "最近我搬到北京", "上个月我搬到北京"):
+            with self.subTest(phrase=phrase), \
+                    LiteMemoryStore(":memory:") as s:
+                old = s.add_memory("fact", "我住在武汉")
+                new = s.add_memory("fact", phrase)
+                self.assertEqual(s.get_memory(old)["superseded_by"], new)
+                self.assertEqual(
+                    [h["id"] for h in s.recall("我住在哪里")], [new])
+                self.assertEqual(s.current_state()["home_city"], "北京")
+
+    def test_subjectless_continuation_after_first_person_supersedes(self):
+        with LiteMemoryStore(":memory:") as s:
+            old = s.add_memory("fact", "我住在武汉")
+            new = s.add_memory("fact", "我搬家了，现在住在北京")
+            self.assertEqual(s.get_memory(old)["superseded_by"], new)
+            self.assertEqual([h["id"] for h in s.recall("我住在哪里")],
+                             [new])
+            self.assertEqual(s.current_state()["home_city"], "北京")
+        # A message that starts with the time word and has no subject.
+        with LiteMemoryStore(":memory:") as s:
+            old = s.add_memory("fact", "我住在武汉")
+            new = s.add_memory("fact", "现在住在北京")
+            self.assertEqual(s.get_memory(old)["superseded_by"], new)
+            self.assertEqual(s.current_state()["home_city"], "北京")
+
+    def test_implied_self_does_not_apply_to_someone_else(self):
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("fact", "我住在武汉")
+            s.add_memory("fact", "我朋友搬家了，现在住在广州")
+            s.add_memory("fact", "我朋友上周搬到北京")
+            self.assertEqual(s.stats()["superseded_memories"], 0)
+            self.assertEqual(s.current_state()["home_city"], "武汉")
+        # "他上周搬到…" is still a pronoun subject, not me.
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("fact", "我住在武汉")
+            s.add_memory("fact", "他上周搬到北京")
+            self.assertEqual(s.stats()["superseded_memories"], 0)
+
+    def test_time_phrasing_also_works_for_employer(self):
+        with LiteMemoryStore(":memory:") as s:
+            s.add_memory("fact", "我在星辰科技工作")
+            s.add_memory("fact", "我上周入职了腾讯")
+            self.assertEqual(s.current_state()["employer"], "腾讯")
+            self.assertEqual(s.stats()["superseded_memories"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

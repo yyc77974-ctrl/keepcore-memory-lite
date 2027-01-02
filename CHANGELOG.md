@@ -4,6 +4,35 @@ All notable changes to Keepcore Memory Lite are documented here.
 本文件记录精简版的重要变更。Format follows Keep a Changelog;
 versioning follows SemVer. 格式遵循 Keep a Changelog，版本遵循 SemVer。
 
+## [1.3.2] - 2027-01-02
+
+### Changed / 文档同步
+- README now reports the current extension's public 20-question card
+  instead of the old 19/20 test: v1.8.1 real SillyTavern 17/20, and
+  v1.8.5 offline injection replay 20/20 (no filler, no LLM; not a new
+  real SillyTavern run). The bundled `sillytavern-extension/` mirror is
+  synced with extension 1.8.5: per-chat default for new installs,
+  settings memory list, residual facts after a multi-fact correction,
+  follow-up recall, tests and the pressure-test doc.
+- README 改掉旧的 19/20 说法，统一成公开 20 题卡口径：v1.8.1 真酒馆
+  17/20，v1.8.5 离线注入复算 20/20（不含闲聊、不接大模型，不是新的真
+  酒馆实测）。`sillytavern-extension/` 镜像同步到扩展 1.8.5。
+
+## [1.3.1] - 2027-01-02
+
+### Fixed / 修复
+- Correction superseding now recognises common time phrasing: a time
+  adverb between "我" and the verb ("我上周搬到北京", "我最近入职腾讯")
+  no longer becomes part of the subject, and a subjectless continuation
+  after a first-person clause ("我搬家了，现在住在北京") counts as the
+  speaker. Other people's statements ("我朋友…") still never supersede
+  yours. `current_state()` uses the same slot logic, so it returns the
+  new city for these sentences too. 46 tests.
+- 改口压旧现在识别常见时间语序："我上周搬到北京""我最近入职腾讯"里的
+  时间词不再被当成主语；第一人称分句之后的无主语续句（"我搬家了，
+  现在住在北京"）按本人处理。他人的陈述（"我朋友…"）仍不会压掉你的
+  事实。`current_state()` 复用同一套槽位逻辑，这些句子也能返回新城市。
+
 ## [1.3.0] - 2027-01-01
 
 ### Added / 新增

@@ -316,6 +316,63 @@ _TIME_PREFIX = re.compile(
 _PRONOUN_SUBJECTS = {"他", "她", "它", "他们", "她们", "我们", "你们",
                      "he", "she", "they", "we", "you", "it"}
 
+# Time adverbs that can sit between "我" and the verb ("我上周搬到…",
+# "我最近搬到…"). They belong to the time phrase, not to the subject.
+_SUBJECT_TIME_WORDS = (
+    "上个月", "上月", "上星期", "上周", "这个月", "这周", "这星期",
+    "昨天", "前天", "今天", "去年", "今年", "最近", "刚刚", "刚才",
+    "刚", "已经", "现在", "目前",
+)
+_SUBJECT_TIME_RE = re.compile(
+    r"^(?:"
+    + "|".join(re.escape(w) for w in
+               sorted(_SUBJECT_TIME_WORDS, key=len, reverse=True))
+    + r")+$")
+
+
+def _normalise_self_subject(subj: str) -> str:
+    """Strip time adverbs after a first-person subject: "我上周" -> "我".
+
+    Only when everything after "我" is a time word, so real names that
+    happen to start with 我 are left alone.
+    """
+    if subj != "我" and subj.startswith("我"):
+        rest = subj[1:]
+        if rest and _SUBJECT_TIME_RE.match(rest):
+            return "我"
+    return subj
+
+
+def _implied_self(text: str, start: int) -> bool:
+    """Is a subjectless slot statement at *start* implied to be "me"?
+
+    "我搬家了，现在住在北京" and a message-initial "现在住在北京"
+    are first-person statements; "我朋友搬家了，现在住在北京" is not.
+    Conservative: only the immediately preceding clause is inspected.
+    """
+    before = text[:start]
+    clauses = [c for c in re.split(r"[，。；,.!?！？\n、]+", before)
+               if c.strip()]
+    if not clauses:
+        return not re.search(_OTHER_PERSONS, text)
+    clause = clauses[-1]
+    if "我" in clause or "自己" in clause:
+        rest = clause.replace("我", "").replace("自己", "")
+        return not re.search(_OTHER_PERSONS, rest)
+    return False
+
+
+def _resolve_subject(subj: str, text: str, start: int):
+    """Return "self", a name, or None for a pronoun subject."""
+    subj = _normalise_self_subject(subj)
+    if subj == "我":
+        return "self"
+    if subj:
+        return None if subj in _PRONOUN_SUBJECTS else subj
+    # Subject was only a time adverb ("现在住在北京") or empty: the
+    # speaker can be inferred from the clause that came right before.
+    return "self" if _implied_self(text, start) else ""
+
 
 def _clean_slot_value(value: str) -> str:
     value = value.strip().strip("了。.，,；;、 ")
@@ -329,7 +386,6 @@ def _slot_of(content: str):
     text = content.strip()
     if _SLOT_GUARD.search(text):
         return None
-    text = _TIME_PREFIX.sub("", text)
     # Chinese: name
     m = re.search(r"(?:我的名字叫|我叫)([^\s，。；、]{1,20})", text)
     if m:
@@ -344,29 +400,29 @@ def _slot_of(content: str):
         r"([^\s，。；、]{1,8}?)(?:现在|目前|已经)?"
         r"(?:住在|搬到|搬去|搬家到|居住在)([^\s，。；、]{2,16})", text)
     if m:
-        subj = _TIME_PREFIX.sub("", m.group(1))
-        if subj in _PRONOUN_SUBJECTS:
+        subj = _resolve_subject(_TIME_PREFIX.sub("", m.group(1)),
+                                text, m.start())
+        if subj is None:
             return None
-        return ("self" if subj == "我" else subj, "residence",
-                _clean_slot_value(m.group(2)))
+        return (subj, "residence", _clean_slot_value(m.group(2)))
     m = re.search(
         r"([^\s，。；、]{1,8}?)(?:现在|目前|已经)?在"
         r"([^\s，。；、]{2,20}?)(?:工作|上班|任职)", text)
     if m:
-        subj = _TIME_PREFIX.sub("", m.group(1))
-        if subj in _PRONOUN_SUBJECTS:
+        subj = _resolve_subject(_TIME_PREFIX.sub("", m.group(1)),
+                                text, m.start())
+        if subj is None:
             return None
-        return ("self" if subj == "我" else subj, "employer",
-                _clean_slot_value(m.group(2)))
+        return (subj, "employer", _clean_slot_value(m.group(2)))
     m = re.search(
         r"([^\s，。；、]{1,8}?)(?:现在|目前|已经)?"
         r"(?:入职了?|加入了?)([^\s，。；、]{2,20})", text)
     if m:
-        subj = _TIME_PREFIX.sub("", m.group(1))
-        if subj in _PRONOUN_SUBJECTS:
+        subj = _resolve_subject(_TIME_PREFIX.sub("", m.group(1)),
+                                text, m.start())
+        if subj is None:
             return None
-        return ("self" if subj == "我" else subj, "employer",
-                _clean_slot_value(m.group(2)))
+        return (subj, "employer", _clean_slot_value(m.group(2)))
     # English: explicit "I" or a capitalised name only.
     m = re.search(r"\bMy name is ([A-Za-z][A-Za-z ]{0,30})", text)
     if m:
@@ -805,6 +861,15 @@ class LiteMemoryStore:
         )
         for row in rows:
             content = row["content"]
+            # A subjectless continuation ("我搬家了，现在住在北京")
+            # is interpreted by the same slot logic that drives
+            # superseding, so the two stay consistent.
+            slot = _slot_of(content)
+            if slot is not None and slot[0] == "self":
+                if slot[1] == "residence":
+                    state["home_city"] = slot[2]
+                elif slot[1] == "employer":
+                    state["employer"] = slot[2]
             if _HYPOTHETICAL_MOVE.search(content):
                 continue
             for pattern in city_res:

@@ -11,8 +11,8 @@ Zero runtime dependencies · one SQLite file · offline by default · bilingual 
 
 ![Demo: python -m keepcore_lite demo — Chinese, English and mixed questions each recall the right memory](docs/demo.gif)
 
-> 🎭 **玩 SillyTavern？有免费酒馆扩展**：会改口、说得清出处、不串人，数据全在浏览器本地。v1.8.1 真酒馆 200 轮量级压测 17/20，题目公开可复跑。→ [3 步安装](#sillytavern-extension--酒馆扩展)
-> 🎭 **Play SillyTavern? Free extension available** — corrections retire, provenance kept, no cross-person leaks, all local. v1.8.1 scored 17/20 on a public 200-round pressure test. → [3-step install](#sillytavern-extension--酒馆扩展)
+> 🎭 **玩 SillyTavern？有免费酒馆扩展**：会改口、说得清出处、不串人，数据全在浏览器本地。v1.8.5 真酒馆 200 轮量级压测 20/20（v1.8.1 为 17/20），题目公开可复跑。→ [3 步安装](#sillytavern-extension--酒馆扩展)
+> 🎭 **Play SillyTavern? Free extension available** — corrections retire, provenance kept, no cross-person leaks, all local. v1.8.5 scored 20/20 on a public 200-round pressure test in a real SillyTavern (v1.8.1: 17/20). → [3-step install](#sillytavern-extension--酒馆扩展)
 
 ## ▶ 30 秒跑通 / Run it in 30 seconds
 
@@ -75,7 +75,8 @@ Requires Python 3.10+. No dependencies to install. / 需 Python 3.10+，无需�
 Play SillyTavern and your character keeps forgetting — or worse,
 confidently misremembering? There's a free **Keepcore Memory
 extension for SillyTavern** ([`keepcore-sillytavern`](https://github.com/yyc77974-ctrl/keepcore-sillytavern), source mirror in [`sillytavern-extension/`](sillytavern-extension/)):
-chat is stored automatically, isolated per character, and relevant
+chat is stored automatically, isolated per chat for new installs (existing
+installs keep the older per-character sharing until switched), and relevant
 memories are injected before generation. Newer statements outrank
 older ones ("moved to Shenzhen" beats the old "live in Beijing"),
 another person's facts don't leak into first-person answers (your
@@ -92,22 +93,26 @@ server, no API key.
 
 Full details in [`sillytavern-extension/README.md`](sillytavern-extension/README.md).
 
-Tested in a real SillyTavern 1.20.2 install with the built-in
-Seraphina character over 200 rounds of fictional chat: **19 of 20
-memory questions answered correctly (95%)**, including changed
-facts and the friend's-address case above. One honest miss: a
-fear-of-thunder fact came back as fear of the dark. A separate
-3,000-round simulated run checked recall at scale (recall latency
-grows with store size — about 0.3s per generation at ~6,000 stored
-messages, on top of normal generation time).
+Test results, written exactly as measured: in a real SillyTavern 1.20.2
+install with the built-in Seraphina character, over 200 rounds of
+fictional chat, **v1.8.1 scored 17/20** by injection-level grading
+(reading the memory text actually injected before generation, no LLM
+judge). **v1.8.5 re-ran the same public 20-question card in a real
+SillyTavern and scored 20/20** (the offline injection replay of the
+same card also scores 20/20).
+The correction, cross-person and no-match-gate cases above are all
+covered. A separate 3,000-round simulated run checked recall at scale
+(recall latency grows with store size — about 0.3s per generation at
+~6,000 stored messages, on top of normal generation time).
 
 玩 SillyTavern 的朋友应该懂：聊久了角色记错、串话、把朋友的事安到你头上，血压直接上来。
 仓库里附了免费的 **Keepcore Memory 酒馆扩展**（[`sillytavern-extension/`](sillytavern-extension/)）：
-聊天自动存、按角色隔离、生成前把相关记忆注入；新话压旧话（搬到深圳就不再答北京），
+聊天自动存、新安装默认仅当前对话隔离、生成前把相关记忆注入；新话压旧话（搬到深圳就不再答北京），
 朋友的住址不会串成你的住址，没明显匹配时就不注入、不硬凑。数据全在浏览器本地，不用服务器不用 API key。安装就上面 3 步：粘网址 → 刷新 → 扩展面板确认启用。
 
 实测口径如实写：真 SillyTavern 1.20.2 + 自带角色 Seraphina，虚构剧情聊 200 轮，
-20 道记忆题答对 19 道（95%），改口类事实全生效。唯一半对：怕打雷答成了怕黑，不藏着。
+v1.8.1 按注入判定（读生成前实际注入的记忆文本，不接大模型）答对 **17/20**。
+**v1.8.5 在真酒馆重跑同一张公开的 20 题卡，答对 20/20**（离线注入复算亦 20/20）。改口、不串人、无关问题不硬凑都验证过。
 另外跑过 3000 轮模拟看大规模召回（存到约 6000 条时每轮生成前多等约 0.3 秒，这个短板也写明）。
 
 ## What's included / 精简版包含

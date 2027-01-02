@@ -15,4 +15,4 @@ from .store import (EMOTIONS, LAYERS, TRUST_LEVELS, LiteMemoryStore,
 
 __all__ = ["EMOTIONS", "LAYERS", "TRUST_LEVELS", "LiteMemoryStore",
            "MemoryStore", "tag_emotion"]
-__version__ = "1.3.0"
+__version__ = "1.3.2"
