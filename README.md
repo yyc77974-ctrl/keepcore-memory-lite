@@ -72,7 +72,7 @@ Requires Python 3.10+. No dependencies to install. / 需 Python 3.10+，无需�
 
 Play SillyTavern and your character keeps forgetting — or worse,
 confidently misremembering? There's a free **Keepcore Memory
-extension for SillyTavern** in [`sillytavern-extension/`](sillytavern-extension/):
+extension for SillyTavern** ([`keepcore-sillytavern`](https://github.com/yyc77974-ctrl/keepcore-sillytavern), source mirror in [`sillytavern-extension/`](sillytavern-extension/)):
 chat is stored automatically, isolated per character, and relevant
 memories are injected before generation. Newer statements outrank
 older ones ("moved to Shenzhen" beats the old "live in Beijing"),
@@ -84,7 +84,7 @@ server, no API key.
 
 **Install in 3 steps / 3 步安装：**
 
-1. Download/clone this repo, copy the whole `sillytavern-extension/` folder into `data/<your-user-handle>/extensions/` (or `public/scripts/extensions/third-party/`). / 下载或克隆本仓库，把整个 `sillytavern-extension/` 文件夹拷进酒馆的 `data/<你的用户名>/extensions/`（或 `public/scripts/extensions/third-party/`）。
+1. In SillyTavern, open **Extensions → Install extension** and paste `https://github.com/yyc77974-ctrl/keepcore-sillytavern` — free local mode is the default, no server or purchase needed. / 在酒馆里打开 **扩展 → 安装扩展**，粘贴 `https://github.com/yyc77974-ctrl/keepcore-sillytavern`，默认就是免费本地模式，不用服务器不用购买。
 2. Restart / reload SillyTavern. / 重启或刷新 SillyTavern。
 3. Open the extensions panel and check the **Keepcore Memory** drawer is enabled — then just chat. / 打开扩展面板，确认 **Keepcore Memory** 已启用，然后正常聊天即可。
 
@@ -102,7 +102,7 @@ messages, on top of normal generation time).
 玩 SillyTavern 的朋友应该懂：聊久了角色记错、串话、把朋友的事安到你头上，血压直接上来。
 仓库里附了免费的 **Keepcore Memory 酒馆扩展**（[`sillytavern-extension/`](sillytavern-extension/)）：
 聊天自动存、按角色隔离、生成前把相关记忆注入；新话压旧话（搬到深圳就不再答北京），
-朋友的住址不会串成你的住址，没明显匹配时就不注入、不硬凑。数据全在浏览器本地，不用服务器不用 API key。安装就上面 3 步：拷文件夹 → 刷新 → 扩展面板确认启用。
+朋友的住址不会串成你的住址，没明显匹配时就不注入、不硬凑。数据全在浏览器本地，不用服务器不用 API key。安装就上面 3 步：粘网址 → 刷新 → 扩展面板确认启用。
 
 实测口径如实写：真 SillyTavern 1.20.2 + 自带角色 Seraphina，虚构剧情聊 200 轮，
 20 道记忆题答对 19 道（95%），改口类事实全生效。唯一半对：怕打雷答成了怕黑，不藏着。
